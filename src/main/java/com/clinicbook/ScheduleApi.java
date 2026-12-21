@@ -3,6 +3,8 @@ package com.clinicbook;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.beans.factory.annotation.Value;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.*;
 import static com.clinicbook.Domain.*;
 import static java.util.Map.of;
@@ -25,10 +27,18 @@ class ScheduleApi {
         return of("departments",db.departments(),"doctors",db.doctors(),"demo",demo,"template",wx.template,"now",db.now());
     }
     @GetMapping("/schedule") Object schedule(@RequestParam long department,@RequestParam String date,
+                                             @RequestParam(defaultValue="1") int days,
                                              @RequestParam(defaultValue="false") boolean baseline){
-        require(department>0 && date.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}"),"INVALID_QUERY");
+        require(department>0 && days>=1 && days<=7 && date.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}"),"INVALID_QUERY");
         permit(!baseline||bench);
-        return of("items",cache.calendar(department,date,baseline),"now",System.currentTimeMillis());
+        LocalDate first;
+        try { first=LocalDate.parse(date); }
+        catch(DateTimeParseException e){throw new Failure(400,"INVALID_QUERY");}
+        require(first.getYear()>=1000 && first.plusDays(days-1).getYear()<=9999,"INVALID_QUERY");
+        // Reuse day-level invalidation and live counts from the same inventory as the mini program.
+        var items=new ArrayList<Map<String,Object>>();
+        for(int i=0;i<days;i++)items.addAll(cache.calendar(department,first.plusDays(i).toString(),baseline));
+        return of("items",items,"now",System.currentTimeMillis());
     }
     @GetMapping("/admin/shifts") Object shifts(){return of("items",db.shifts());}
     @GetMapping("/admin/shifts/{id}") Object detail(@PathVariable long id){
