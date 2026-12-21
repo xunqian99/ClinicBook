@@ -32,7 +32,8 @@ class Sessions implements HandlerInterceptor, WebMvcConfigurer {
         String[] parts=value.split("/");
         if(parts[2].equals("wechat"))redis.expire(key,Duration.ofMinutes(30));
         Actor actor=new Actor(Long.parseLong(parts[0]),Boolean.parseBoolean(parts[1]));
-        if(req.getRequestURI().startsWith("/api/admin/"))permit(actor.admin());
+        var pattern=req.getAttribute(org.springframework.web.servlet.HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+        if(String.valueOf(pattern).startsWith("/api/admin/"))permit(actor.admin());
         req.setAttribute("actor",actor);
         res.setHeader("Cache-Control","no-store");
         return true;

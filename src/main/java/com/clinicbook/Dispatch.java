@@ -15,6 +15,7 @@ class Dispatch {
     final Handover transfer;
     final RocketExpiry mq;
     final WeChat wx;
+    final java.util.concurrent.atomic.AtomicLong expiryQueries=new java.util.concurrent.atomic.AtomicLong();
     Dispatch(ScheduleMapper s,BookingMapper b,EventMapper o,IdentityMapper u,Handover h,ObjectProvider<RocketExpiry> q,WeChat w){
         db=s;orders=b;events=o;users=u;transfer=h;mq=q.getIfAvailable();wx=w;
     }
@@ -42,10 +43,11 @@ class Dispatch {
         }
     }
     private void notify(Event e,long now){
-        if(!"HELD".equals(e.kind())){events.notifyLocal(e);return;}
+        // Keep the inbox history even if confirmation won the race with delivery.
+        events.notifyLocal(e);
+        if(!"HELD".equals(e.kind()))return;
         Hold h=orders.getHold(e.ref());
         if(h==null||!h.state().equals("HELD")||now>=h.expires())return;
-        events.notifyLocal(e);
         if(wx.template.isBlank() || users.bound(e.accountId(),e.patientId())==0)return;
         String open=users.openid(e.accountId());
         if(open==null || events.subscription(h.queueId(),e.accountId(),"GRANTED","SENDING",now)!=1)return;
@@ -59,6 +61,7 @@ class Dispatch {
     }
     void scan(){
         long now=db.now();
+        expiryQueries.incrementAndGet();
         for(Hold h:orders.due(now)){
             try{
                 boolean advanced=transfer.expire(new Expiry("scan",h.periodId(),h.slotId(),h.id(),h.expires()));

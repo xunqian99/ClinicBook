@@ -25,17 +25,17 @@
     <view wx:if="{{!schedules.length && !error && !loading}}" class="empty">当天暂无排班，请尝试其他日期。</view>
     <view class="card row" wx:for="{{schedules}}" wx:key="periodId">
       <view><view class="label">{{item.doctor}}</view><view>{{item.when}}</view>
-        <text class="detail">{{item.action==='未放号'?item.openAt+' 放号':item.action==='可约'||item.action==='预约'?'剩余 '+item.available+' 个名额':item.action==='候补'?'号源已满':item.reason||item.action}}</text></view>
+        <text class="detail">{{item.action==='未放号'?item.openAt+' 放号':item.action==='预约'?'剩余 '+item.available+' 个名额':item.action==='候补'?'号源已满':item.reason||item.action}}</text><view class="detail">挂号截止 {{item.closeAt}}</view></view>
       <button bindtap="book" disabled="{{loading||!(item.action==='预约'||item.action==='候补')}}" data-index="{{index}}">{{item.action}}</button>
     </view>
     <view class="detail note">同一就诊人每个班次只能占一个号。候补按时段内登记顺序分配。留号默认保留 5 分钟，最晚至挂号截止，请按提示及时确认。</view>
   </block>
   <view wx:elif="{{!logged}}" class="empty">请登录后查看</view>
   <block wx:elif="{{tab==='预约'}}">
-    <view wx:if="{{pending}}" class="card">结果核实中，稍后刷新查看。</view>
+    <view wx:if="{{pending}}" class="card">结果核实中，稍后刷新查看。<button bindtap="retry" disabled="{{loading}}">核实原申请</button></view>
     <view class="card" wx:for="{{appointments}}" wx:key="id">
       <view class="row label"><text>{{item.department}}　{{item.doctor}}</text><text class="accent">{{item.status}}</text></view>
-      <view>{{item.when}}</view><view class="detail">预约号 {{item.id}}</view>
+      <view>{{item.when}}</view><view class="detail">预约号 {{item.id}}</view><view class="detail">退号截止 {{item.cancelAt}}</view>
       <view wx:if="{{item.reason}}">{{item.reason}}</view>
       <button wx:if="{{item.state==='BOOKED' && item.cancels>now}}" class="quiet" bindtap="cancel" data-id="{{item.id}}">退号</button>
     </view>

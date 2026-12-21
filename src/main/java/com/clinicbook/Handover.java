@@ -16,6 +16,8 @@ class Handover {
     private final Sessions sessions;
     private final EventMapper events;
     private final long holdMillis;
+    @Value("${clinic.bench}") boolean bench;
+    private static final org.slf4j.Logger log=org.slf4j.LoggerFactory.getLogger(Handover.class);
     Handover(BookingMapper o,ScheduleMapper d,TransactionTemplate t,HotData h,Sessions s,EventMapper e,
              @Value("${clinic.hold-ms}") long ms){
         orders=o;db=d;tx=t;hot=h;sessions=s;events=e;
@@ -41,7 +43,11 @@ class Handover {
                 check(previous!=null && previous.periodId()==p.id() && previous.state().equals("WAITING"),"DUPLICATE");
                 return new Receipt(previous.id(),previous.state());
             }
-            check(orders.first(p.id())==null,"SLOTS_AVAILABLE");
+            if(orders.first(p.id())!=null){
+                boolean allocating=Boolean.TRUE.equals(hot.redis.hasKey("cb:ready:"+p.id()))
+                    && Long.valueOf(0).equals(hot.redis.opsForSet().size("cb:free:"+p.id()));
+                throw new Failure(409,allocating?"ALLOCATING":"SLOTS_AVAILABLE");
+            }
             var q=new Entry(id(),actor.id(),ticket.patient(),p.id(),p.lastSeq()+1,"WAITING",now);
             check(orders.take(q.patientId(),p.shiftId(),q.id(),"WAITING")==1,"DUPLICATE");
             orders.increment(p.id());
@@ -178,7 +184,11 @@ class Handover {
             assign(p,slot,now);
             return true;
         }));
-        if(advanced)refresh(event.period());
+        if(advanced){
+            if(bench)log.info("Expiry committed hold={} observedMs={} source={}",event.hold(),
+                System.currentTimeMillis(),"scan".equals(event.eventId())?"scan":"event");
+            refresh(event.period());
+        }
         return advanced;
     }
 

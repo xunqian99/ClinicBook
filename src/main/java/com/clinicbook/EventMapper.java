@@ -21,4 +21,6 @@ interface EventMapper {
     int subscription(String id,long actor,String from,String to,long now);
     @Select("SELECT status,kind,count(*) amount,max(retries) maxRetries,min(created) oldest FROM outbox GROUP BY status,kind")
     List<Map<String,Object>> stats();
+    @Select("SELECT COALESCE(MIN(expires),#{now}) FROM holds WHERE state='HELD' AND expires<=#{now}")
+    long oldestExpiry(long now);
 }

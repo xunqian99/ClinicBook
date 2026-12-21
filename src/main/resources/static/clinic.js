@@ -153,6 +153,7 @@ new Vue({
       if(s.state==='STOPPED')return '已停诊'
       if(this.now<s.opens)return '未放号'
       if(this.now>=s.closes)return '已截止'
+      if(!Number.isInteger(s.available)||s.available<0)return '暂时无法查询'
       return s.available>0?'预约':'候补'
     },
     book(s){
@@ -164,7 +165,7 @@ new Vue({
         op==='候补'?'登记后按顺序等待，留号需在截止前确认。':''].join('\n')))return
       const body={patient:this.patient,period:s.periodId}
       if(op==='候补')return this.run(async()=>{await this.api('/waitlist',body);this.page=2;await this.load()})
-      if(this.pending)return this.retry()
+      if(this.pending){this.page=1;return this.refresh()}
       this.pending={...body,request:Date.now()+'-'+Math.random().toString(36).slice(2)}
       this.retry()
     },

@@ -13,8 +13,8 @@ import static com.clinicbook.Domain.*;
 class WeChat {
     private static final String HOST="https://api.weixin.qq.com";
     private final RestTemplate client;
-    @Value("${clinic.appid}") String app;
-    @Value("${clinic.secret}") String secret;
+    @Value("${clinic.appid}") String app="";
+    @Value("${clinic.secret}") String secret="";
     @Value("${clinic.template}") String template;
     @Value("${clinic.fields}") String fields;
     WeChat(RestTemplateBuilder builder) {

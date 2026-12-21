@@ -2,6 +2,7 @@ function action(item,now){
   if(item.state==='STOPPED')return '已停诊'
   if(now<item.opens)return '未放号'
   if(now>=item.closes)return '已截止'
+  if(!Number.isInteger(item.available)||item.available<0)return '暂时无法查询'
   return item.available>0?'预约':'候补'
 }
 function canConfirm(item,now){return item.state==='HELD' && now<item.expires}

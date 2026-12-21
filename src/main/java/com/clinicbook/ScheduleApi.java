@@ -15,10 +15,11 @@ class ScheduleApi {
     final TransactionTemplate tx;
     final EventMapper events;
     final WeChat wx;
+    final Dispatch dispatch;
     @Value("${clinic.demo}") boolean demo;
     @Value("${clinic.bench}") boolean bench;
-    ScheduleApi(ScheduleMapper m,HotData c,TransactionTemplate t,EventMapper e,WeChat w){
-        db=m;cache=c;tx=t;events=e;wx=w;
+    ScheduleApi(ScheduleMapper m,HotData c,TransactionTemplate t,EventMapper e,WeChat w,Dispatch d){
+        db=m;cache=c;tx=t;events=e;wx=w;dispatch=d;
     }
     @GetMapping("/catalog") Object catalog(){
         return of("departments",db.departments(),"doctors",db.doctors(),"demo",demo,"template",wx.template,"now",db.now());
@@ -35,7 +36,15 @@ class ScheduleApi {
         if(periods.isEmpty())throw new Failure(404,"NOT_FOUND");
         return of("periods",periods);
     }
-    @GetMapping("/admin/stats") Object stats(){return of("scheduleQueries",cache.reads.get(),"outbox",events.stats());}
+    @GetMapping("/admin/stats") Object stats(){
+        long now=db.now();
+        var pending=cache.redis.opsForZSet();
+        var first=pending.rangeWithScores("cb:pending",0,0);
+        long since=first==null||first.isEmpty()?now:first.iterator().next().getScore().longValue();
+        return of("scheduleQueries",cache.reads.get(),"outbox",events.stats(),
+            "expiryQueries",dispatch.expiryQueries.get(),"overdueMs",now-events.oldestExpiry(now),
+            "pendingRequests",pending.size("cb:pending"),"oldestPendingMs",Math.max(0,now-since));
+    }
     record Item(String name,long department){}
     @PostMapping("/admin/departments") Object dept(@RequestBody Item i){
         require(i.name()!=null&&!i.name().isBlank()&&i.name().length()<=64,"BAD_NAME");

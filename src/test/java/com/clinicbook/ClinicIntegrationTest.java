@@ -59,6 +59,7 @@ class ClinicIntegrationTest {
     }
     @BeforeEach void fixture() {
         assertThat(db.queryForObject("select database()",String.class)).isEqualTo("clinicbook_test");
+        db.update("insert ignore into binding(account_id,patient_id) values(4,1)");
         for(String table:List.of("subscription","notice","outbox","holds","queue_entry","appointment","eligibility","booking_request","slot","period","shifts"))
             db.update("delete from "+table);
         Set<String> keys=redis.keys("cb:*");
@@ -211,8 +212,11 @@ class ClinicIntegrationTest {
         publish(2);String p=pid(0);
         String one=book(a,1,p,key()).expect(200).id();
         String two=book(family,4,p,key()).expect(200).id();
-        join(b,2,p).expect(200);join(c,3,p).expect(200);
-        for(var r:race(List.of(()->call(a,"bookings/"+one+"/cancel",of()),()->call(family,"bookings/"+two+"/cancel",of()))))r.expect(200);
+        var first=join(b,2,p).expect(200);join(c,3,p).expect(200);
+        redis.opsForZSet().remove("cb:queue:"+p,first.id());
+        var competing=race(List.of(()->call(a,"bookings/"+one+"/cancel",of()),
+            ()->call(family,"bookings/"+two+"/cancel",of()),()->book(a,1,p,key())));
+        competing.get(0).expect(200);competing.get(1).expect(200);competing.get(2).expect(409);
         assertThat(count("holds where state='HELD'")).isEqualTo(2);
         assertThat(count("eligibility where state='HELD'")).isEqualTo(2);
         dispatch.deliver();dispatch.deliver();

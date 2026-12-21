@@ -2,6 +2,13 @@ server:
   address: ${CLINIC_BIND:127.0.0.1}
   port: ${CLINIC_PORT:8089}
 spring:
+  task:
+    scheduling:
+      pool:
+        size: 4
+  jackson:
+    deserialization:
+      accept-float-as-int: false
   datasource:
     url: jdbc:mysql://${CLINIC_DB_HOST:127.0.0.1}:${CLINIC_DB_PORT:3306}/${CLINIC_DB:clinicbook}?serverTimezone=Asia/Shanghai&useUnicode=true&characterEncoding=UTF-8
     username: ${CLINIC_DB_USER:root}
