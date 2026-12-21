@@ -50,6 +50,7 @@ interface BookingMapper {
     @Select("SELECT q.*,h.id AS holdId,h.expires,"+DETAILS+"FROM queue_entry q JOIN period p ON p.id=q.period_id"+TABLES+
         "LEFT JOIN holds h ON h.queue_id=q.id WHERE q.patient_id=#{pid} ORDER BY q.created DESC")
     List<Map<String,Object>> queues(long pid);
-    @Select("SELECT n.*,"+DETAILS+"FROM notice n JOIN period p ON p.id=n.period_id"+TABLES+"WHERE n.patient_id=#{pid} ORDER BY n.created DESC LIMIT 100")
+    @Select("SELECT n.*,h.state AS holdState,"+DETAILS+"FROM notice n JOIN period p ON p.id=n.period_id"+TABLES+
+        "LEFT JOIN holds h ON n.kind='HELD' AND h.id=n.ref WHERE n.patient_id=#{pid} ORDER BY n.created DESC LIMIT 100")
     List<Map<String,Object>> notices(long pid);
 }

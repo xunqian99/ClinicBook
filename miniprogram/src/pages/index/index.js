@@ -104,7 +104,8 @@ Page({
     if(!p)return
     const r=await this.api('/records?patient='+p.id)
     this.offset=r.now-Date.now()
-    this.setData({appointments:r.appointments.map(slot),queues:r.queues.map(q=>this.queue(q,r.now)),notices:r.notices.map(slot)})
+    this.setData({appointments:r.appointments.map(slot),queues:r.queues.map(q=>this.queue(q,r.now)),
+      notices:r.notices.map(n=>n.holdState?this.queue({...n,state:n.holdState},r.now):slot(n))})
     if(this.data.isOwner)this.setData({delegates:(await this.api('/patients/'+p.id+'/delegates')).items.filter(id=>id!==this.data.account)})
     const pending=wx.getStorageSync(this.requestKey())
     if(pending){

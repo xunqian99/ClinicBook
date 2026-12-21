@@ -31,7 +31,7 @@
   </div></header>
   <main class="wrap">
     <nav aria-label="门诊服务">
-      <button v-for="(entry,i) in tabs" :aria-current="page===i?'page':null" :aria-label="entry.name" @click="go(i)">
+      <button v-for="(entry,i) in tabs" v-show="!session.admin||i===0||i===5" :aria-current="page===i?'page':null" :aria-label="entry.name" @click="go(i)">
         <span class="long">{{entry.name}}</span><span class="short">{{entry.short}}</span><b v-if="i===2 && activeHolds">{{activeHolds}}</b>
       </button>
     </nav>
@@ -73,7 +73,7 @@
             <small>放号 {{stamp(s.opens).slice(5)}}</small><small>挂号截止 {{stamp(s.closes).slice(5)}}</small>
           </template></div>
           <strong class="stock" :class="{available:action(s)==='预约'}">{{action(s)==='候补'?'已约满':action(s)==='预约'?'余 '+s.available+' 号':'—'}}</strong>
-          <button :class="{offer:action(s)==='预约'}" :disabled="busy||!['预约','候补'].includes(action(s))" @click="book(s)">{{action(s)}}</button>
+          <button :class="{offer:action(s)==='预约'}" :disabled="busy||session.admin||!['预约','候补'].includes(action(s))" @click="book(s)">{{action(s)}}</button>
         </article>
       </section>
     </section>
@@ -87,18 +87,18 @@
           <p>{{stamp(r.starts)}} – {{time(r.ends)}}</p>
           <small v-if="page===1">预约号 {{r.id}}<br>退号截止 {{stamp(r.cancels)}}</small>
           <small v-if="page===2 && r.state==='WAITING'">前面还有 {{r.ahead}} 人。换时段请先退出候补。</small>
-          <small v-if="r.expires && (r.state||r.kind)==='HELD'">确认截止 {{stamp(r.expires,true)}}　剩余 {{Math.max(0,Math.ceil((r.expires-now)/1000))}} 秒</small>
+          <small v-if="r.expires && (r.state||r.holdState)==='HELD'">确认截止 {{stamp(r.expires,true)}}　剩余 {{Math.max(0,Math.ceil((r.expires-now)/1000))}} 秒</small>
           <small v-if="r.reason">停诊原因　{{r.reason}}</small>
           <small v-if="page===3">收到时间 {{stamp(r.created,true)}}</small>
         </div>
-        <strong class="status">{{labels[r.state||r.kind]}}</strong>
+        <strong class="status">{{recordLabel(r)}}</strong>
         <button v-if="page===1 && r.state==='BOOKED'" :disabled="busy || now>=r.cancels" @click="operate('退号','/bookings/'+r.id+'/cancel',1)">{{now>=r.cancels?'退号截止':'退号'}}</button>
         <button v-if="page===2 && r.state==='WAITING'" @click="operate('退出候补','/waitlist/'+r.id+'/exit',2)">退出候补</button>
         <template v-if="page===2 && r.state==='HELD' && now<r.expires">
           <button @click="operate('放弃留号','/holds/'+r.holdId+'/decline',2)">放弃留号</button>
           <button class="primary" @click="operate('确认留号','/holds/'+r.holdId+'/confirm',1)">确认留号</button>
         </template>
-        <button v-if="page===3 && r.kind==='HELD'" @click="go(2)">查看候补</button>
+        <button v-if="page===3 && r.holdState==='HELD' && now<r.expires" @click="go(2)">查看候补</button>
         <button v-if="page===3 && r.kind==='STOP'" @click="go(0)">重新预约</button>
       </article>
     </section>

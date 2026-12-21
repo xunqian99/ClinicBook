@@ -55,6 +55,10 @@ new Vue({
   },
   methods:{
     stamp, time,
+    recordLabel(r){
+      const state=r.state||r.holdState||r.kind
+      return state==='HELD' && this.now>=r.expires?'已到期':labels[state]
+    },
     touch(){this.last=Date.now()},
     dept(id){return (this.departments.find(x=>x.id===id)||{}).name||'门诊排班'},
     async run(task){

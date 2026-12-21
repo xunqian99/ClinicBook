@@ -63,7 +63,7 @@
     <view wx:for="{{notices}}" wx:key="id" class="entry">
       <view class="label">{{item.doctor}}　{{item.status}}</view><view>{{item.when}}</view>
       <view class="detail">{{item.reason||''}}</view>
-      <button wx:if="{{item.kind==='HELD'}}" class="quiet" data-tab="候补" bindtap="tab">查看当前候补状态</button>
+      <button wx:if="{{item.can && item.expires>now}}" class="quiet" data-tab="候补" bindtap="tab">查看当前候补状态</button>
       <button wx:if="{{item.kind==='STOP'}}" class="quiet" data-tab="排班" bindtap="tab">重新预约</button>
     </view>
     <view class="empty" wx:if="{{!notices.length}}">暂无站内通知</view>

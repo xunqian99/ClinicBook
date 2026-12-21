@@ -52,5 +52,5 @@ class Sessions implements HandlerInterceptor, WebMvcConfigurer {
         permit(code!=null && code.matches("[0-9]{6}") && Long.valueOf(1L).equals(
             redis.execute(CONSUME,List.of("cb:code:"+key),code)));
     }
-    void access(Actor actor,long patient){permit(users.bound(actor.id(),patient)>0);}
+    void access(Actor actor,long patient){permit(!actor.admin()&&users.bound(actor.id(),patient)>0);}
 }

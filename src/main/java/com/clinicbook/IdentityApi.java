@@ -39,7 +39,7 @@ class IdentityApi {
         return of("ok",true);
     }
     @GetMapping("/patients")
-    Object list(@RequestAttribute Actor actor){return of("items",users.patients(actor.id()));}
+    Object list(@RequestAttribute Actor actor){return of("items",actor.admin()?List.of():users.patients(actor.id()));}
     @GetMapping("/patients/{patient}/delegates")
     Object delegates(@RequestAttribute Actor actor,@PathVariable long patient){
         permit(Objects.equals(actor.id(),users.owner(patient)));
@@ -52,6 +52,7 @@ class IdentityApi {
     }
     @PostMapping("/patients/{patient}/bind")
     Object bind(@RequestAttribute Actor actor,@PathVariable long patient,@RequestBody Login code){
+        permit(!actor.admin());
         found(users.owner(patient));
         sessions.verify("bind:"+patient,code.code());
         users.bind(actor.id(),patient);
