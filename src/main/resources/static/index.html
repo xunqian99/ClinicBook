@@ -93,6 +93,7 @@
           </div>
           <button class="plain reload" :disabled="busy" @click="refresh" aria-label="刷新" title="刷新号源"><i class="el-icon-refresh" aria-hidden="true"></i></button>
         </div>
+        <p v-if="degraded && !scheduleError" class="hint" role="status">目前仅可查看排班。余号暂时无法查询，请稍后刷新再预约或候补。</p>
         <div class="dates" role="group" aria-label="七天出诊日历">
           <button v-for="d in days" :key="d.day" :aria-pressed="String(date===d.day)" @click="selectDate(d.day)" :disabled="busy">
             <span>{{d.name}}</span><strong>{{d.label}}</strong><small :class="{open:d.state==='有号',queue:d.state==='可候补'}">{{d.state}}</small>

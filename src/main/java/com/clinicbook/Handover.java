@@ -32,6 +32,7 @@ class Handover {
     }
     @PostMapping("/waitlist")
     Receipt join(@RequestAttribute Actor actor,@RequestBody Ticket ticket){
+        hot.meta(ticket.period());
         Receipt receipt=tx.execute(st->{
             Period p=found(db.lock(ticket.period()));
             sessions.access(actor,ticket.patient());
@@ -237,26 +238,21 @@ class Handover {
     @PostMapping("/admin/shifts/{id}/stop")
     Receipt stop(@PathVariable long id,@RequestBody Reason body){
         require(body.reason()!=null&&!body.reason().isBlank()&&body.reason().length()<=180,"INVALID_REASON");
-        var periods=new ArrayList<Long>();
-        tx.executeWithoutResult(st->{
+        var stopped=tx.execute(st->{
             var s=found(db.shift(id));
-            if("STOPPED".equals(s.get("state")))return;
-            check("PUBLISHED".equals(s.get("state")),"NOT_PUBLISHED");
+            long dept=found(db.lockDoctor(((Number)s.get("doctor_id")).longValue()));
             var ps=db.periods(id);
-            long now=db.now();
-            for(Period p:ps){
-                closePeriod(p,true,now);
-                periods.add(p.id());
+            if(!"STOPPED".equals(s.get("state"))){
+                check("PUBLISHED".equals(s.get("state")),"NOT_PUBLISHED");
+                long now=db.now();
+                for(Period p:ps)closePeriod(p,true,now);
+                db.periodState(id,"STOPPED");
+                db.status(id,"STOPPED",body.reason());
             }
-            db.periodState(id,"STOPPED");
-            db.status(id,"STOPPED",body.reason());
+            return new ShiftSnapshot(dept,s.get("day_key").toString(),ps);
         });
-        periods.forEach(this::refresh);
-        tx.executeWithoutResult(st->{
-            var sh=db.shift(id);
-            long dept=db.lockDoctor(((Number)sh.get("doctor_id")).longValue());
-            hot.invalidate(dept,sh.get("day_key").toString());
-        });
+        hot.invalidate(stopped);
+        for(Period p:stopped.periods())hot.refreshQueue(p.id());
         return new Receipt(""+id,"STOPPED");
     }
 }

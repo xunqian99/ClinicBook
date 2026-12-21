@@ -436,7 +436,38 @@ class ClinicIntegrationTest {
         assertThat(inventory).hasSizeGreaterThan(1);
         assertThat(cacheStat("peakLoads")).isBetween(1L,cacheStat("maxLoads"));
     }
-    @Test void c13_redisOutageGivesReadOnlyCalendarAndDoesNotHideSqlErrors(){
+    @Test void c12_partialInventoryLossDoesNotLookFullOrReleaseAnInFlightReservation() throws Exception {
+        publish(2);
+        long p=Long.parseLong(pid(0));
+        call("",schedule(),null).expect(200);
+        var request=new Domain.Booking(1,p,key());
+        assertThat(hot.reserve(new Domain.Actor(1,false),request,hot.meta(p))).isPositive();
+        redis.delete("cb:free:"+p);
+        long before=cacheStat("inventoryRebuilds");
+        var tasks=new ArrayList<Callable<Reply>>();
+        for(int i=0;i<20;i++)tasks.add(()->call("",schedule(),null));
+        for(var reply:race(tasks))assertThat(reply.expect(200).get("items")).doesNotContain("available=0");
+        assertThat(cacheStat("inventoryRebuilds")-before).isOne();
+        assertThat(redis.opsForSet().size("cb:free:"+p)).isOne();
+        redis.delete("cb:free:"+p);
+        book(b,2,""+p,key()).expect(200);
+        book(c,3,""+p,key()).expect(409);
+        redis.opsForZSet().add("cb:pending",request.request(),1);
+        booking.recover();
+        assertThat(redis.opsForSet().size("cb:free:"+p)).isOne();
+        assertThat(redis.getExpire("cb:free:"+p)).isPositive();
+        assertThat(count("appointment")).isOne();
+    }
+    @Test void c12_oldFillCannotOverwriteAnInvalidation(){
+        var cache=new ReadCache(redis,hot.redisson,hot.json);
+        String key=hot.calendarKey(1,date);
+        cache.fill(key,key,()->{
+            hot.invalidate(List.of(key));
+            return Map.of(key,List.of("stale"));
+        });
+        assertThat(redis.hasKey(key)).isFalse();
+    }
+    @Test void c13_redisOutageGivesReadOnlyCalendarAndRejectsMetadataReads(){
         publish(1);
         var disconnected=org.mockito.Mockito.mock(org.springframework.data.redis.core.StringRedisTemplate.class);
         org.mockito.Mockito.when(disconnected.opsForValue())

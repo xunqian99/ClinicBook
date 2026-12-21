@@ -22,6 +22,7 @@
       <picker aria-label="选择科室" range="{{departments}}" range-key="name" disabled="{{loading}}" bindchange="changeDept"><view class="select">{{departmentLabel}}</view></picker>
       <picker aria-label="就诊日期" mode="date" value="{{date}}" start="{{today}}" disabled="{{loading}}" bindchange="changeDate"><view class="select">{{date}}</view></picker>
     </view>
+    <view wx:if="{{degraded}}" class="detail note">目前仅可查看排班。余号暂时无法查询，请稍后刷新再预约或候补。</view>
     <view wx:if="{{!schedules.length && !error && !loading}}" class="empty">当天暂无排班，请尝试其他日期。</view>
     <view class="entry row" wx:for="{{schedules}}" wx:key="periodId">
       <view><view class="label">{{item.doctor}}</view><view>{{item.when}}</view>

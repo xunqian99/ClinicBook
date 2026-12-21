@@ -7,6 +7,12 @@ import static com.clinicbook.Domain.*;
 @Mapper
 interface ScheduleMapper {
     @Select("SELECT CAST(UNIX_TIMESTAMP(NOW(3))*1000 AS UNSIGNED)") long now();
+    @Select("SELECT id FROM department") Set<Long> departmentIds();
+    @Select("""
+        SELECT DISTINCT s.day_key FROM shifts s JOIN doctor d ON d.id=s.doctor_id
+        WHERE d.department_id=#{department} AND s.state!='DRAFT'
+        """) Set<String> days(long department);
+    @Select("SELECT COALESCE(MAX(id),0) FROM period") long lastPeriod();
     @Select("SELECT id,name FROM department ORDER BY id") List<Map<String,Object>> departments();
     @Select("SELECT id,name,department_id AS department FROM doctor ORDER BY id") List<Map<String,Object>> doctors();
     @Insert("INSERT INTO department(name) VALUES(#{name})") void addDept(String name);
@@ -40,11 +46,11 @@ interface ScheduleMapper {
     void createSlots(List<Long> ids);
     @Select("SELECT id FROM slot WHERE period_id=#{id} AND state='OPEN' ORDER BY id") List<String> available(long id);
     @Select("""
-        SELECT p.id AS periodId,s.id AS shiftId,d.name doctor,d.department_id department,p.starts,p.ends,p.opens,
+        SELECT p.id AS periodId,s.id AS shiftId,s.day_key AS dayKey,d.name doctor,d.department_id department,p.starts,p.ends,p.opens,
         p.closes,p.cancels,p.capacity,s.state,s.reason FROM period p JOIN shifts s ON s.id=p.shift_id
-        JOIN doctor d ON d.id=s.doctor_id WHERE d.department_id=#{department} AND s.day_key=#{date}
+        JOIN doctor d ON d.id=s.doctor_id WHERE d.department_id=#{department} AND s.day_key BETWEEN #{first} AND #{last}
         AND s.state!='DRAFT' ORDER BY p.starts,p.id
-        """) List<Map<String,Object>> schedule(long department,String date);
+        """) List<Map<String,Object>> schedule(long department,String first,String last);
     @Select("""
         SELECT DISTINCT d.department_id department,s.day_key dayKey FROM period p JOIN shifts s ON s.id=p.shift_id
         JOIN doctor d ON d.id=s.doctor_id WHERE p.state='PUBLISHED' AND p.opens BETWEEN #{from} AND #{to}

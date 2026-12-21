@@ -28,6 +28,7 @@ final class Domain {
                  long created,String status,long due,String lease,int retries){}
     record Window(long starts,long ends,long opens,long closes,long cancels,int capacity){}
     record Draft(long doctorId,java.util.List<Window> periods){}
+    record ShiftSnapshot(long department,String day,java.util.List<Period> periods){}
     record Booking(long patient,long period,String request){}
     record Receipt(String id,String state){}
     record Ticket(long patient,long period){}

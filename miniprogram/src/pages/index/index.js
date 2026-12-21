@@ -14,7 +14,7 @@ const ask=(title,content)=>new Promise(resolve=>wx.showModal({title,content,succ
 const slot=r=>({...r,when:day(r.starts)+' '+hm(r.starts)+'–'+hm(r.ends),cancelAt:r.cancels?iso(r.cancels).slice(5,16).replace('T',' '):'',status:labels[r.state||r.kind]||'已结束'})
 Page({
   data:{tab:'排班',tabs:['排班','预约','候补','消息','就诊人'],patients:[],patient:0,patientLabel:'',
-    schedules:[],departments:[],department:0,departmentLabel:'请选择科室',date:'',today:'',appointments:[],
+    degraded:false,schedules:[],departments:[],department:0,departmentLabel:'请选择科室',date:'',today:'',appointments:[],
     queues:[],notices:[],logged:false,account:0,loading:false,template:'',demo:false,bindId:'',bindCode:'',delegates:[],
     pending:'',now:0,invite:'',phone:'',error:''},
   onLoad(){
@@ -93,10 +93,10 @@ Page({
       try{
         const res=await this.api('/schedule?department='+this.data.department+'&date='+this.data.date)
         this.offset=res.now-Date.now()
-        this.setData({schedules:res.items.map(r=>this.period(r,this.clock()))})
-      }catch(e){this.setData({schedules:[]});if(this.data.tab==='排班')throw e}
+        this.setData({degraded:res.degraded===true,schedules:res.items.map(r=>this.period(r,this.clock()))})
+      }catch(e){this.setData({schedules:[],degraded:false});if(this.data.tab==='排班')throw e}
     }
-    if(!this.data.logged)return
+    if(!this.data.logged || (this.data.tab==='排班' && this.data.degraded))return
     const people=(await this.api('/patients')).items
     const p=people.find(x=>x.id===this.data.patient)||people[0]
     if(!p || p.id!==this.data.patient)this.setData({invite:'',pending:''})

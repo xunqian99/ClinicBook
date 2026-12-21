@@ -17,6 +17,7 @@ class Jobs {
     @Scheduled(fixedDelay=30000) void warm(){
         long now=cache.schedule.now();
         for(var row:cache.schedule.warm(now,now+300000))
-            cache.calendar(((Number)row.get("department")).longValue(),row.get("dayKey").toString(),false);
+            cache.calendar(((Number)row.get("department")).longValue(),
+                java.time.LocalDate.parse(row.get("dayKey").toString()),1,false);
     }
 }

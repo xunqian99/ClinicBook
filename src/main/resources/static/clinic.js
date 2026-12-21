@@ -26,7 +26,7 @@ const cleared = () => ({review:null,intent:null,query:'',physician:'',byDoctor:f
 new Vue({
   el:'#app',
   data: { ...cleared(), labels, busy:false, demo:false, now:Date.now(), offset:0, date:day(Date.now()+86400000),
-    scheduleError:false, loadingWeek:false, planDate:day(Date.now()+86400000), last:Date.now(), schedule:[], department:0, departments:[], doctors:[] },
+    degraded:false, scheduleError:false, loadingWeek:false, planDate:day(Date.now()+86400000), last:Date.now(), schedule:[], department:0, departments:[], doctors:[] },
   computed:{
     tabs(){
       const names = ['预约挂号','我的预约','候补记录','消息通知','就诊人管理']
@@ -69,7 +69,7 @@ new Vue({
       })
     },
     closestDay(){
-      return this.days.find(d=>['有号','可候补'].includes(d.state)) || this.days.find(d=>d.state==='未放号')
+      return this.days.find(d=>['有号','可候补'].includes(d.state)) || this.days.find(d=>d.state==='未放号') || this.days.find(d=>d.state==='待查询')
     },
     groups(){
       const groups=new Map()
@@ -180,7 +180,7 @@ new Vue({
       this.sync=Date.now()
       if(!this.departments.length)await this.catalog()
       if(this.page===0 && this.department)await this.calendar(auto)
-      if(!this.session.token)return
+      if(!this.session.token || (this.page===0 && this.degraded))return
       if(this.page===5){this.shifts=(await this.api('/admin/shifts')).items;return}
       this.patients=(await this.api('/patients')).items
       if(!this.person){
@@ -253,6 +253,7 @@ new Vue({
     async calendar(auto){
       this.loadingWeek=true
       this.scheduleError=false
+      this.degraded=false
       this.schedule=[]
       try{
         if(this.date<this.today)this.date=this.today
@@ -260,6 +261,7 @@ new Vue({
         const result=await this.api('/schedule?department='+this.department+'&date='+start+'&days=7')
         this.offset=result.now-Date.now()
         this.now=result.now
+        this.degraded=result.degraded===true
         this.schedule=result.items
         // Day labels expose availability only once the entire week is loaded.
         this.loadingWeek=false

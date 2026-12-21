@@ -35,10 +35,8 @@ class ScheduleApi {
         try { first=LocalDate.parse(date); }
         catch(DateTimeParseException e){throw new Failure(400,"INVALID_QUERY");}
         require(first.getYear()>=1000 && first.plusDays(days-1).getYear()<=9999,"INVALID_QUERY");
-        // Reuse day-level invalidation and live counts from the same inventory as the mini program.
-        var items=new ArrayList<Map<String,Object>>();
-        for(int i=0;i<days;i++)items.addAll(cache.calendar(department,first.plusDays(i).toString(),baseline));
-        return of("items",items,"now",System.currentTimeMillis());
+        var result=cache.calendar(department,first,days,baseline);
+        return of("items",result.items(),"degraded",result.degraded(),"now",System.currentTimeMillis());
     }
     @GetMapping("/admin/shifts") Object shifts(){return of("items",db.shifts());}
     @GetMapping("/admin/shifts/{id}") Object detail(@PathVariable long id){
@@ -51,14 +49,16 @@ class ScheduleApi {
         var pending=cache.redis.opsForZSet();
         var first=pending.rangeWithScores("cb:pending",0,0);
         long since=first==null||first.isEmpty()?now:first.iterator().next().getScore().longValue();
-        return of("scheduleQueries",cache.reads.get(),"outbox",events.stats(),
+        return of("scheduleQueries",cache.reads.get(),"cache",cache.stats(),"outbox",events.stats(),
             "expiryQueries",dispatch.expiryQueries.get(),"overdueMs",now-events.oldestExpiry(now),
             "pendingRequests",pending.size("cb:pending"),"oldestPendingMs",Math.max(0,now-since));
     }
     record Item(String name,long department){}
     @PostMapping("/admin/departments") Object dept(@RequestBody Item i){
         require(i.name()!=null&&!i.name().isBlank()&&i.name().length()<=64,"BAD_NAME");
-        db.addDept(i.name().trim());return catalog();
+        db.addDept(i.name().trim());
+        cache.invalidate(List.of(HotData.DEPARTMENTS));
+        return catalog();
     }
     @PostMapping("/admin/doctors") Object doctor(@RequestBody Item i){
         require(i.name()!=null&&!i.name().isBlank()&&i.name().length()<=64&&i.department()>0,"BAD_DOCTOR");
@@ -79,14 +79,22 @@ class ScheduleApi {
                && (local(w.ends()-1).getHour()<12)==(first.getHour()<12),"INVALID_PERIOD");
             previous=w.ends();
         }
-        return tx.execute(s->{
+        var changed=new ArrayList<>(List.of(HotData.PERIOD_LIMIT));
+        var result=tx.execute(s->{
             found(db.lockDoctor(d.doctorId()));
             long id=edit;
             if(edit==0){db.draft(d.doctorId(),date,half);id=db.lastId();}
-            else {check(db.edit(id,d.doctorId(),date,half)==1,"NOT_DRAFT");db.clearPeriods(id);}
+            else {
+                check(db.edit(id,d.doctorId(),date,half)==1,"NOT_DRAFT");
+                for(Period p:db.periods(id))changed.add("cb:meta:"+p.id());
+                db.clearPeriods(id);
+            }
             for(Window w:list)db.addPeriod(id,w);
+            for(Period p:db.periods(id))changed.add("cb:meta:"+p.id());
             return of("id",id);
         });
+        cache.invalidate(changed);
+        return result;
     }
     @PostMapping("/admin/shifts/{id}/publish") Object publish(@PathVariable long id){
         var result=tx.execute(s->{
@@ -94,18 +102,19 @@ class ScheduleApi {
             long doc=((Number)sh.get("doctor_id")).longValue();
             long dept=found(db.lockDoctor(doc));
             String day=sh.get("day_key").toString();
+            var periods=db.periods(id);
             if(!"PUBLISHED".equals(sh.get("state"))){
                 check("DRAFT".equals(sh.get("state")),"STOPPED");
                 check(db.overlap(doc,day,sh.get("half_day").toString())==0,"DOCTOR_CONFLICT");
-                for(Period p:db.periods(id)){
+                for(Period p:periods){
                     check(p.closes()>db.now(),"ALREADY_CLOSED");
                     db.createSlots(Collections.nCopies(p.capacity(),p.id()));
                 }
                 db.status(id,"PUBLISHED",null);db.periodState(id,"PUBLISHED");
             }
-            return new Object[]{dept,day};
+            return new ShiftSnapshot(dept,day,periods);
         });
-        cache.invalidate((Long)result[0],(String)result[1]);
+        cache.invalidate(result);
         return of("id",id,"state","PUBLISHED");
     }
 }

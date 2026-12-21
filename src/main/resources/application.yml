@@ -22,7 +22,8 @@ spring:
     port: ${CLINIC_REDIS_PORT:6379}
     database: ${CLINIC_REDIS_DB:0}
     password: ${CLINIC_REDIS_PASSWORD:}
-    timeout: 3s
+    connect-timeout: 1s
+    timeout: 1s
   sql:
     init:
       mode: always
