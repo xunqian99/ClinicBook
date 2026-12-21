@@ -1,6 +1,7 @@
 page {
-  background: #f4f8f7;
-  color: #163631;
+  background: #fff;
+  color: #1b2627;
   font-size: 30rpx;
   line-height: 1.6;
+  font-variant-numeric: tabular-nums;
 }

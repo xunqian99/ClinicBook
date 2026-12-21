@@ -1,29 +1,29 @@
 <view class="screen">
   <view class="row mast">
-    <view><text class="brand">ClinicBook</text><view class="title">门诊预约</view></view>
+    <view class="title">ClinicBook <text class="scope">门诊预约</text></view>
     <button wx:if="{{logged}}" class="quiet" bindtap="logout">退出登录</button>
     <button wx:else bindtap="login">微信登录</button>
   </view>
   <view class="row toolbar">
-    <picker wx:if="{{patients.length}}" range="{{patients}}" range-key="label" bindchange="changePatient" disabled="{{loading}}">
-      <view class="select">就诊人　{{patientLabel}}　⌄</view>
+    <picker aria-label="切换就诊人" wx:if="{{patients.length}}" range="{{patients}}" range-key="label" bindchange="changePatient" disabled="{{loading}}">
+      <view class="select">就诊人　{{patientLabel}}</view>
     </picker>
     <view wx:else>{{logged?'请先绑定就诊人':'可先查看排班'}}</view>
     <button class="quiet" bindtap="reload" loading="{{loading}}">刷新</button>
   </view>
   <view wx:if="{{!logged && demo}}" class="row demo">
-    <input type="number" maxlength="11" placeholder="演示手机号" value="{{phone}}" data-field="phone" bindinput="input"/>
+    <input aria-label="演示手机号" type="number" maxlength="11" placeholder="演示手机号" value="{{phone}}" data-field="phone" bindinput="input"/>
     <button class="quiet" bindtap="demoLogin">演示登录</button>
   </view>
   <view wx:if="{{error}}" class="error">{{error}}</view>
-  <view class="tabs"><view wx:for="{{tabs}}" wx:key="*this" data-tab="{{item}}" bindtap="tab" class="tab {{item===tab?'active':''}}">{{item}}</view></view>
+  <view class="tabs"><view wx:for="{{tabs}}" wx:key="*this" aria-role="tab" aria-selected="{{item===tab}}" data-tab="{{item}}" bindtap="tab" class="tab {{item===tab?'active':''}}">{{item}}</view></view>
   <block wx:if="{{tab==='排班'}}">
     <view class="filters row">
-      <picker range="{{departments}}" range-key="name" disabled="{{loading}}" bindchange="changeDept"><view class="select">{{departmentLabel}}　⌄</view></picker>
-      <picker mode="date" value="{{date}}" start="{{today}}" disabled="{{loading}}" bindchange="changeDate"><view class="select">{{date}}　⌄</view></picker>
+      <picker aria-label="选择科室" range="{{departments}}" range-key="name" disabled="{{loading}}" bindchange="changeDept"><view class="select">{{departmentLabel}}</view></picker>
+      <picker aria-label="就诊日期" mode="date" value="{{date}}" start="{{today}}" disabled="{{loading}}" bindchange="changeDate"><view class="select">{{date}}</view></picker>
     </view>
     <view wx:if="{{!schedules.length && !error && !loading}}" class="empty">当天暂无排班，请尝试其他日期。</view>
-    <view class="card row" wx:for="{{schedules}}" wx:key="periodId">
+    <view class="entry row" wx:for="{{schedules}}" wx:key="periodId">
       <view><view class="label">{{item.doctor}}</view><view>{{item.when}}</view>
         <text class="detail">{{item.action==='未放号'?item.openAt+' 放号':item.action==='预约'?'剩余 '+item.available+' 个名额':item.action==='候补'?'号源已满':item.reason||item.action}}</text><view class="detail">挂号截止 {{item.closeAt}}</view></view>
       <button bindtap="book" disabled="{{loading||!(item.action==='预约'||item.action==='候补')}}" data-index="{{index}}">{{item.action}}</button>
@@ -32,8 +32,8 @@
   </block>
   <view wx:elif="{{!logged}}" class="empty">请登录后查看</view>
   <block wx:elif="{{tab==='预约'}}">
-    <view wx:if="{{pending}}" class="card">结果核实中，稍后刷新查看。<button bindtap="retry" disabled="{{loading}}">核实原申请</button></view>
-    <view class="card" wx:for="{{appointments}}" wx:key="id">
+    <view wx:if="{{pending}}" class="entry">结果核实中，稍后刷新查看。<button bindtap="retry" disabled="{{loading}}">核实原申请</button></view>
+    <view class="entry" wx:for="{{appointments}}" wx:key="id">
       <view class="row label"><text>{{item.department}}　{{item.doctor}}</text><text class="accent">{{item.status}}</text></view>
       <view>{{item.when}}</view><view class="detail">预约号 {{item.id}}</view><view class="detail">退号截止 {{item.cancelAt}}</view>
       <view wx:if="{{item.reason}}">{{item.reason}}</view>
@@ -42,7 +42,7 @@
     <view class="empty" wx:if="{{!appointments.length && !pending}}">暂无预约</view>
   </block>
   <block wx:elif="{{tab==='候补'}}">
-    <view class="card" wx:for="{{queues}}" wx:key="id">
+    <view class="entry" wx:for="{{queues}}" wx:key="id">
       <view class="row label"><text>{{item.department}}　{{item.doctor}}</text><text class="accent">{{item.status}}</text></view>
       <view>{{item.when}}</view>
       <block wx:if="{{item.state==='WAITING'}}">
@@ -60,7 +60,7 @@
     <view class="empty" wx:if="{{!queues.length}}">暂无候补记录</view>
   </block>
   <block wx:elif="{{tab==='消息'}}">
-    <view wx:for="{{notices}}" wx:key="id" class="card">
+    <view wx:for="{{notices}}" wx:key="id" class="entry">
       <view class="label">{{item.doctor}}　{{item.status}}</view><view>{{item.when}}</view>
       <view class="detail">{{item.reason||''}}</view>
       <button wx:if="{{item.kind==='HELD'}}" class="quiet" data-tab="候补" bindtap="tab">查看当前候补状态</button>
@@ -69,15 +69,15 @@
     <view class="empty" wx:if="{{!notices.length}}">暂无站内通知</view>
   </block>
   <block wx:elif="{{tab==='就诊人'}}">
-    <view class="card" wx:if="{{patient}}">
+    <view class="entry" wx:if="{{patient}}">
       <view class="label">{{patientLabel}}　档案 {{patient}}</view>
       <button class="quiet" wx:if="{{isOwner}}" bindtap="invite">生成家属授权码</button>
       <view wx:if="{{invite}}">一次性授权码 {{invite}}，2 分钟内有效</view>
       <view wx:for="{{delegates}}" wx:key="*this" class="row">代办账号 {{item}}<button class="quiet" data-id="{{item}}" bindtap="revoke">撤销授权</button></view>
     </view>
-    <view class="card"><view class="label">绑定就诊人</view>
-      <input type="number" placeholder="就诊档案编号" value="{{bindId}}" data-field="bindId" bindinput="input"/>
-      <input type="number" maxlength="6" placeholder="本人提供的授权码" value="{{bindCode}}" data-field="bindCode" bindinput="input"/>
+    <view class="entry"><view class="label">绑定就诊人</view>
+      <label>就诊档案编号<input aria-label="就诊档案编号" type="number" value="{{bindId}}" data-field="bindId" bindinput="input"/></label>
+      <label>本人提供的授权码<input aria-label="六位授权码" type="number" maxlength="6" value="{{bindCode}}" data-field="bindCode" bindinput="input"/></label>
       <button bindtap="bind">确认绑定</button>
     </view>
   </block>

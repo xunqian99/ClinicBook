@@ -31,12 +31,12 @@
   </div></header>
   <main class="wrap">
     <nav aria-label="门诊服务">
-      <button v-for="(entry,i) in tabs" :class="{selected:page===i}" @click="go(i)">
-        <i :class="'el-icon-'+entry.icon" aria-hidden="true"></i>{{entry.name}}<b v-if="i===2 && activeHolds">{{activeHolds}}</b>
+      <button v-for="(entry,i) in tabs" :aria-current="page===i?'page':null" :aria-label="entry.name" @click="go(i)">
+        <span class="long">{{entry.name}}</span><span class="short">{{entry.short}}</span><b v-if="i===2 && activeHolds">{{activeHolds}}</b>
       </button>
     </nav>
     <section class="line title">
-      <h1>{{tabs[page].name}}</h1>
+      <h1>{{page===0?'门诊排班':tabs[page].name}}</h1>
       <span class="space"></span>
       <span class="muted timing">北京时间　{{stamp(now)}} </span>
       <button class="plain" @click="refresh" :disabled="busy"><i class="el-icon-refresh" aria-hidden="true"></i>刷新</button>
@@ -44,37 +44,43 @@
     <div class="alert" v-if="error" role="alert">{{error}}</div>
     <div class="alert note" v-if="pending && patient" role="status">上次挂号结果核实中，请刷新查看。<button @click="retry" :disabled="busy">核实原申请</button></div>
     <section v-if="page===0">
-      <div class="panel filters">
-        <h2>选择科室</h2>
-        <div class="options">
-          <button v-for="d in departments" :class="{soft:department===d.id}" @click="selectDept(d.id)" :disabled="busy">{{d.name}}</button>
+      <div class="filters">
+        <div class="departments" role="group" aria-label="选择科室">
+          <button v-for="d in departments" :key="d.id" :aria-pressed="department===d.id?'true':'false'" @click="selectDept(d.id)" :disabled="busy">{{d.name}}</button>
           <span v-if="!departments.length && !busy">暂无科室</span>
         </div>
-        <div class="line"><h2>就诊日期</h2><span class="space"></span>
-          <input type="date" v-model="date" @change="refresh" :min="today" aria-label="其他日期" :disabled="busy">
-        </div>
-        <div class="dates">
-          <button v-for="d in days" :class="{primary:date===d.day}" :aria-pressed="date===d.day" @click="selectDate(d.day)" :disabled="busy">{{d.name}}<strong>{{d.label}}</strong></button>
-        </div>
+        <label class="calendar"><span>就诊日期</span>
+          <input type="date" v-model="date" @change="refresh" :min="today" aria-label="就诊日期" :disabled="busy">
+        </label>
       </div>
-      <div class="line caption"><h2>{{deptName}}　{{date}}</h2><span class="muted">共 {{schedule.length}} 个时段</span></div>
-      <section class="panel">
+      <div class="dates" role="group" aria-label="近七天就诊日期">
+        <button v-for="d in days" :key="d.day" :aria-pressed="date===d.day?'true':'false'" @click="selectDate(d.day)" :disabled="busy">
+          {{d.name}}<strong>{{d.label}}</strong>
+        </button>
+      </div>
+      <div class="line caption"><h2>{{deptName}}</h2><span class="muted">{{date}}</span><span class="space"></span>
+        <span role="status" class="muted" v-if="!busy && !error">共 {{schedule.length}} 个时段</span>
+      </div>
+      <section class="list" :aria-busy="busy">
         <div class="empty" v-if="!schedule.length"><i class="el-icon-date" aria-hidden="true"></i>
           <h3>{{busy?'正在查询排班':error?'暂时无法查询':'当天暂无排班'}}</h3>
           <p v-if="!busy">{{error?'请稍后刷新。':'请切换日期或科室，查看其他可约时段。'}}</p>
         </div>
-        <article class="row" v-for="s in schedule" :key="s.periodId">
-          <div class="person"><span class="avatar" aria-hidden="true">{{s.doctor.slice(0,1)}}</span>
-            <div><h3>{{s.doctor}}</h3><small>{{deptName}}</small></div></div>
-          <div class="detail"><h3>{{time(s.starts)}} – {{time(s.ends)}}</h3>
-            <small>{{s.state==='STOPPED'?s.reason:'放号 '+stamp(s.opens)+'　挂号截止 '+stamp(s.closes)}}</small></div>
-          <div><strong>{{action(s)==='候补'?'已约满':action(s)==='预约'?'余 '+s.available+' 号':'—'}}</strong></div>
-          <button :class="action(s)==='预约'?'primary':'outline'" :disabled="busy||!['预约','候补'].includes(action(s))" @click="book(s)">{{action(s)}}</button>
+        <article class="slot" v-for="s in schedule" :key="s.periodId">
+          <h3>{{s.doctor}}</h3>
+          <div class="slot-time">{{time(s.starts)}} – {{time(s.ends)}}</div>
+          <div class="hours"><small v-if="s.state==='STOPPED'">{{s.reason}}</small><template v-else>
+            <small>放号 {{stamp(s.opens).slice(5)}}</small><small>挂号截止 {{stamp(s.closes).slice(5)}}</small>
+          </template></div>
+          <strong class="stock" :class="{available:action(s)==='预约'}">{{action(s)==='候补'?'已约满':action(s)==='预约'?'余 '+s.available+' 号':'—'}}</strong>
+          <button :class="{offer:action(s)==='预约'}" :disabled="busy||!['预约','候补'].includes(action(s))" @click="book(s)">{{action(s)}}</button>
         </article>
       </section>
     </section>
-    <section class="panel" v-if="page>0 && page<4">
-      <div class="empty" v-if="!records.length"><i class="el-icon-document"></i><h3>{{busy?'正在查询':'暂无记录'}}</h3></div>
+    <section class="list" v-if="page>0 && page<4">
+      <div class="empty" v-if="!records.length"><h3>{{busy?'正在查询':['','暂无预约','暂无候补记录','暂无站内通知'][page]}}</h3>
+        <button v-if="!busy" class="plain" @click="go(0)">查看门诊排班</button>
+      </div>
       <article v-for="r in records" class="row" :key="r.id">
         <div class="detail">
           <h3>{{r.department}}　{{r.doctor}}</h3>
@@ -93,9 +99,10 @@
           <button class="primary" @click="operate('确认留号','/holds/'+r.holdId+'/confirm',1)">确认留号</button>
         </template>
         <button v-if="page===3 && r.kind==='HELD'" @click="go(2)">查看候补</button>
+        <button v-if="page===3 && r.kind==='STOP'" @click="go(0)">重新预约</button>
       </article>
     </section>
-    <section v-if="page===4" class="panel form">
+    <section v-if="page===4" class="form">
       <div v-if="person && person.owner===session.account">
         <h2>{{person.label}}　档案编号 {{patient}}</h2>
         <p>请将档案编号和一次性授权码交给代办人。授权码两分钟内有效。</p>
@@ -110,7 +117,7 @@
       </form>
     </section>
     <section v-if="page===5 && session.admin">
-      <details class="panel form"><summary>维护科室与医生</summary>
+      <details class="form"><summary>维护科室与医生</summary>
         <form class="options" @submit.prevent="add('departments')">
           <label>科室名称<input v-model.trim="departmentName" required maxlength="64"></label><button>添加科室</button>
         </form>
@@ -119,7 +126,7 @@
           <label>医生姓名<input v-model.trim="doctorName" required maxlength="64"></label><button>添加医生</button>
         </form>
       </details>
-      <form class="panel form" @submit.prevent="save">
+      <form class="form" @submit.prevent="save">
         <h2>{{editing?'编辑草稿 #'+editing:'新建班次'}}</h2>
         <div class="options">
           <label>科室及医生<select v-model.number="doctor" required><option v-for="d in doctors" :value="d.id">{{dept(d.department)}} · {{d.name}}</option></select></label>
@@ -142,7 +149,7 @@
         </div>
       </form>
       <h2 class="caption">班次记录</h2>
-      <div class="panel">
+      <div class="list">
         <div v-if="!shifts.length" class="empty">保存后可在此核对和发布排班</div>
         <article v-for="s in shifts" :key="s.id" class="row">
           <div class="detail"><h3>{{dept(s.department)}}　{{s.doctor}}</h3>

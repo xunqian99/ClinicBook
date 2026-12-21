@@ -37,7 +37,9 @@ project.private.config.json
 private.*.key
 __pycache__/
 bench/smoke-results/
+bench/local-results/
 output/playwright/
 .playwright-cli/
 .taste-skill/
+/.agents/skills/
 *.tmp

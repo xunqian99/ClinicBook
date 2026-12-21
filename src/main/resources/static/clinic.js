@@ -28,8 +28,8 @@ new Vue({
     tabs(){
       const names = ['预约挂号','我的预约','候补记录','站内通知','就诊人管理']
       if(this.session.admin) names.push('排班管理')
-      const icons=['date','tickets','time','bell','user','setting']
-      return names.map((name,i)=>({name,icon:icons[i]}))
+      const short=['挂号','我的号','候补','通知','就诊人','排班']
+      return names.map((name,i)=>({name,short:short[i]}))
     },
     today(){return day(this.now)},
     days(){
