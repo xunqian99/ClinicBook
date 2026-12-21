@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23087c70' d='M13 0h14v13h13v14H27v13H13V27H0V13h13z'/%3E%3Cpath fill='none' d='M10 20l7 7 13-14' stroke='white' stroke-width='3.5'/%3E%3C/svg%3E">
+  <title>ClinicBook · 门诊自助服务</title>
+  <link rel="stylesheet" href="/webjars/element-ui/2.15.14/lib/theme-chalk/index.css">
+  <link rel="stylesheet" href="/clinic.css">
+  <script defer src="/webjars/vue/2.7.16/dist/vue.min.js"></script>
+  <script defer src="/webjars/axios/1.13.5/dist/axios.min.js"></script>
+  <script defer src="/webjars/element-ui/2.15.14/lib/index.js"></script>
+  <script defer src="/clinic.js"></script>
+</head>
+<body>
+<div id="app" v-cloak @pointerdown="touch" @keydown="touch">
+  <header><div class="wrap line">
+    <a href="/" class="brand" @click.prevent="go(0)">
+      <svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><path fill="#087c70" d="M13 0h14v13h13v14H27v13H13V27H0V13h13z"/><path fill="none" d="M10 20l7 7 13-14" stroke="white" stroke-width="3.5" stroke-linejoin="round"/></svg>
+      ClinicBook</a>
+    <span class="sub">门诊自助服务</span>
+    <span class="space"></span>
+    <template v-if="session.token">
+      <label v-if="patients.length" class="choose">就诊人
+        <select v-model.number="patient" @change="switchPatient" :disabled="busy">
+          <option v-for="p in patients" :value="p.id">{{p.label}}</option>
+        </select></label>
+      <span v-else>{{session.admin?'门诊管理员':'请绑定就诊人'}}</span>
+      <button class="plain" @click="logout">退出登录</button>
+    </template>
+    <button v-else class="primary" @click="openLogin">登录</button>
+  </div></header>
+  <main class="wrap">
+    <nav aria-label="门诊服务">
+      <button v-for="(entry,i) in tabs" :class="{selected:page===i}" @click="go(i)">
+        <i :class="'el-icon-'+entry.icon" aria-hidden="true"></i>{{entry.name}}<b v-if="i===2 && activeHolds">{{activeHolds}}</b>
+      </button>
+    </nav>
+    <section class="line title">
+      <h1>{{tabs[page].name}}</h1>
+      <span class="space"></span>
+      <span class="muted timing">北京时间　{{stamp(now)}} </span>
+      <button class="plain" @click="refresh" :disabled="busy"><i class="el-icon-refresh" aria-hidden="true"></i>刷新</button>
+    </section>
+    <div class="alert" v-if="error" role="alert">{{error}}</div>
+    <div class="alert note" v-if="pending && patient" role="status">上次挂号结果核实中，请刷新查看。<button @click="retry" :disabled="busy">核实原申请</button></div>
+    <section v-if="page===0">
+      <div class="panel filters">
+        <h2>选择科室</h2>
+        <div class="options">
+          <button v-for="d in departments" :class="{soft:department===d.id}" @click="selectDept(d.id)" :disabled="busy">{{d.name}}</button>
+          <span v-if="!departments.length && !busy">暂无科室</span>
+        </div>
+        <div class="line"><h2>就诊日期</h2><span class="space"></span>
+          <input type="date" v-model="date" @change="refresh" :min="today" aria-label="其他日期" :disabled="busy">
+        </div>
+        <div class="dates">
+          <button v-for="d in days" :class="{primary:date===d.day}" :aria-pressed="date===d.day" @click="selectDate(d.day)" :disabled="busy">{{d.name}}<strong>{{d.label}}</strong></button>
+        </div>
+      </div>
+      <div class="line caption"><h2>{{deptName}}　{{date}}</h2><span class="muted">共 {{schedule.length}} 个时段</span></div>
+      <section class="panel">
+        <div class="empty" v-if="!schedule.length"><i class="el-icon-date" aria-hidden="true"></i>
+          <h3>{{busy?'正在查询排班':error?'暂时无法查询':'当天暂无排班'}}</h3>
+          <p v-if="!busy">{{error?'请稍后刷新。':'请切换日期或科室，查看其他可约时段。'}}</p>
+        </div>
+        <article class="row" v-for="s in schedule" :key="s.periodId">
+          <div class="person"><span class="avatar" aria-hidden="true">{{s.doctor.slice(0,1)}}</span>
+            <div><h3>{{s.doctor}}</h3><small>{{deptName}}</small></div></div>
+          <div class="detail"><h3>{{time(s.starts)}} – {{time(s.ends)}}</h3>
+            <small>{{s.state==='STOPPED'?s.reason:'放号 '+stamp(s.opens)+'　挂号截止 '+stamp(s.closes)}}</small></div>
+          <div><strong>{{action(s)==='候补'?'已约满':action(s)==='预约'?'余 '+s.available+' 号':'—'}}</strong></div>
+          <button :class="action(s)==='预约'?'primary':'outline'" :disabled="busy||!['预约','候补'].includes(action(s))" @click="book(s)">{{action(s)}}</button>
+        </article>
+      </section>
+    </section>
+    <section class="panel" v-if="page>0 && page<4">
+      <div class="empty" v-if="!records.length"><i class="el-icon-document"></i><h3>{{busy?'正在查询':'暂无记录'}}</h3></div>
+      <article v-for="r in records" class="row" :key="r.id">
+        <div class="detail">
+          <h3>{{r.department}}　{{r.doctor}}</h3>
+          <p>{{stamp(r.starts)}} – {{time(r.ends)}}</p>
+          <small v-if="page===1">预约号 {{r.id}}<br>退号截止 {{stamp(r.cancels)}}</small>
+          <small v-if="page===2 && r.state==='WAITING'">前面还有 {{r.ahead}} 人。换时段请先退出候补。</small>
+          <small v-if="r.expires && (r.state||r.kind)==='HELD'">确认截止 {{stamp(r.expires,true)}}　剩余 {{Math.max(0,Math.ceil((r.expires-now)/1000))}} 秒</small>
+          <small v-if="r.reason">停诊原因　{{r.reason}}</small>
+          <small v-if="page===3">收到时间 {{stamp(r.created,true)}}</small>
+        </div>
+        <strong class="status">{{labels[r.state||r.kind]}}</strong>
+        <button v-if="page===1 && r.state==='BOOKED'" :disabled="busy || now>=r.cancels" @click="operate('退号','/bookings/'+r.id+'/cancel',1)">{{now>=r.cancels?'退号截止':'退号'}}</button>
+        <button v-if="page===2 && r.state==='WAITING'" @click="operate('退出候补','/waitlist/'+r.id+'/exit',2)">退出候补</button>
+        <template v-if="page===2 && r.state==='HELD' && now<r.expires">
+          <button @click="operate('放弃留号','/holds/'+r.holdId+'/decline',2)">放弃留号</button>
+          <button class="primary" @click="operate('确认留号','/holds/'+r.holdId+'/confirm',1)">确认留号</button>
+        </template>
+        <button v-if="page===3 && r.kind==='HELD'" @click="go(2)">查看候补</button>
+      </article>
+    </section>
+    <section v-if="page===4" class="panel form">
+      <div v-if="person && person.owner===session.account">
+        <h2>{{person.label}}　档案编号 {{patient}}</h2>
+        <p>请将档案编号和一次性授权码交给代办人。授权码两分钟内有效。</p>
+        <button @click="invite" :disabled="busy">生成授权码</button>　<strong>{{code}}</strong>
+        <div v-for="a in delegates" class="line">代办账号 {{a}} <button @click="revoke(a)">撤销授权</button></div>
+      </div>
+      <h2>绑定就诊人</h2>
+      <form class="options" @submit.prevent="bind" autocomplete="off">
+        <label>档案编号<input required type="number" min="1" v-model.number="bindId"></label>
+        <label>授权码<input required inputmode="numeric" pattern="[0-9]{6}" v-model="bindCode"></label>
+        <button class="primary" :disabled="busy">绑定</button>
+      </form>
+    </section>
+    <section v-if="page===5 && session.admin">
+      <details class="panel form"><summary>维护科室与医生</summary>
+        <form class="options" @submit.prevent="add('departments')">
+          <label>科室名称<input v-model.trim="departmentName" required maxlength="64"></label><button>添加科室</button>
+        </form>
+        <form class="options" @submit.prevent="add('doctors')">
+          <label>所属科室<select v-model.number="doctorDept" required><option v-for="d in departments" :value="d.id">{{d.name}}</option></select></label>
+          <label>医生姓名<input v-model.trim="doctorName" required maxlength="64"></label><button>添加医生</button>
+        </form>
+      </details>
+      <form class="panel form" @submit.prevent="save">
+        <h2>{{editing?'编辑草稿 #'+editing:'新建班次'}}</h2>
+        <div class="options">
+          <label>科室及医生<select v-model.number="doctor" required><option v-for="d in doctors" :value="d.id">{{dept(d.department)}} · {{d.name}}</option></select></label>
+          <label>就诊日期<input type="date" v-model="planDate" :min="today" required></label>
+        </div>
+        <p>同一班次的时段须在同一半天内。留空时立即放号，挂号和退号均在时段开始时截止。</p>
+        <div class="options window" v-for="(w,i) in windows">
+          <label>开始时间<input type="time" v-model="w.from" required></label>
+          <label>结束时间<input type="time" v-model="w.to" required></label>
+          <label>号源数量<input type="number" min="1" max="1000" required v-model.number="w.capacity"></label>
+          <label>放号时间<input type="datetime-local" v-model="w.opens"></label>
+          <label>挂号截止<input type="datetime-local" v-model="w.closes"></label>
+          <label>退号截止<input type="datetime-local" v-model="w.cancels"></label>
+          <button type="button" v-if="windows.length>1" @click="windows.splice(i,1)">删除时段</button>
+        </div>
+        <div class="options">
+          <button type="button" @click="append" :disabled="windows.length>=48">添加时段</button>
+          <button type="button" v-if="editing" @click="newDraft">取消编辑</button>
+          <button class="primary" :disabled="busy">保存草稿</button>
+        </div>
+      </form>
+      <h2 class="caption">班次记录</h2>
+      <div class="panel">
+        <div v-if="!shifts.length" class="empty">保存后可在此核对和发布排班</div>
+        <article v-for="s in shifts" :key="s.id" class="row">
+          <div class="detail"><h3>{{dept(s.department)}}　{{s.doctor}}</h3>
+            <p>{{s.day_key}}　{{s.half_day==='AM'?'上午':'下午'}}　#{{s.id}}</p>
+            <small>{{s.reason}}</small>
+            <div v-for="w in s.periods">{{time(w.starts)}} – {{time(w.ends)}}　共 {{w.capacity}} 号　已约 {{w.booked}}　留号 {{w.held}}　排队 {{w.waiting}}</div>
+          </div>
+          <strong class="status">{{labels[s.state]}}</strong>
+          <button @click="inspect(s,false)">查看时段</button>
+          <button v-if="s.state==='DRAFT'" @click="inspect(s,true)">编辑</button>
+          <button class="primary" v-if="s.state==='DRAFT'" @click="publish(s)" :disabled="busy">发布排班</button>
+          <button class="danger" v-if="s.state==='PUBLISHED'" @click="stop(s)" :disabled="busy">停诊</button>
+        </article>
+      </div>
+    </section>
+    <footer v-if="demo">演示环境 · 仅使用虚构就诊人<span>自助机空闲两分钟后将自动退出</span></footer>
+  </main>
+  <dialog ref="login" @close="phone=otp=loginError=''">
+    <form class="form" autocomplete="off" @submit.prevent="signIn">
+      <div class="line"><h2>自助机登录</h2><span class="space"></span><button type="button" class="plain" @click="$refs.login.close()">关闭</button></div>
+      <p v-if="!demo">当前环境已关闭自助机模拟登录。</p>
+      <template v-else>
+        <p>演示手机号为 18800000001 至 18800000004。验证码会自动填入。</p>
+        <label>手机号<input type="tel" required inputmode="numeric" v-model.trim="phone" pattern="1[0-9]{10}" maxlength="11" @input="otp=''"></label>
+        <div class="line"><label class="detail">验证码<input inputmode="numeric" required maxlength="6" v-model.trim="otp"></label>
+          <button type="button" @click="sendCode" :disabled="busy">获取验证码</button></div>
+        <div class="alert" role="alert" v-if="loginError">{{loginError}}</div>
+        <button class="primary full" :disabled="busy || otp.length!==6">确认登录</button>
+      </template>
+    </form>
+  </dialog>
+</div>
+</body>
+</html>

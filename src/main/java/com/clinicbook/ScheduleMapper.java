@@ -15,6 +15,13 @@ interface ScheduleMapper {
     @Select("SELECT * FROM shifts WHERE id=#{id} FOR UPDATE") Map<String,Object> shift(long id);
     @Select("SELECT s.*,d.name doctor,d.department_id department FROM shifts s JOIN doctor d ON d.id=s.doctor_id ORDER BY s.id DESC LIMIT 200")
     List<Map<String,Object>> shifts();
+    @Select("""
+        SELECT p.id,p.starts,p.ends,p.opens,p.closes,p.cancels,p.capacity,
+          (SELECT COUNT(*) FROM slot WHERE period_id=p.id AND state='BOOKED') booked,
+          (SELECT COUNT(*) FROM slot WHERE period_id=p.id AND state='HELD') held,
+          (SELECT COUNT(*) FROM queue_entry WHERE period_id=p.id AND state='WAITING') waiting
+        FROM period p WHERE p.shift_id=#{id} ORDER BY p.starts
+        """) List<Map<String,Object>> summary(long id);
     @Insert("INSERT INTO shifts(doctor_id,day_key,half_day) VALUES(#{doc},#{date},#{half})") void draft(long doc,String date,String half);
     @Select("SELECT LAST_INSERT_ID()") long lastId();
     @Insert("INSERT INTO period(shift_id,starts,ends,opens,closes,cancels,capacity) VALUES(#{shift},#{w.starts},#{w.ends},#{w.opens},#{w.closes},#{w.cancels},#{w.capacity})")

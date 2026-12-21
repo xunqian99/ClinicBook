@@ -30,6 +30,11 @@ class ScheduleApi {
         return of("items",cache.calendar(department,date,baseline),"now",System.currentTimeMillis());
     }
     @GetMapping("/admin/shifts") Object shifts(){return of("items",db.shifts());}
+    @GetMapping("/admin/shifts/{id}") Object detail(@PathVariable long id){
+        var periods=db.summary(id);
+        if(periods.isEmpty())throw new Failure(404,"NOT_FOUND");
+        return of("periods",periods);
+    }
     @GetMapping("/admin/stats") Object stats(){return of("scheduleQueries",cache.reads.get(),"outbox",events.stats());}
     record Item(String name,long department){}
     @PostMapping("/admin/departments") Object dept(@RequestBody Item i){
