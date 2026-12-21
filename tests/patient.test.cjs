@@ -58,3 +58,9 @@ test('a failed schedule refresh removes previously clickable results',async()=>{
 test('missing inventory is not a full period',()=>{
   assert.equal(rules.action({state:'PUBLISHED',opens:1,closes:10},2),'暂时无法查询')
 })
+test('patient navigation and inputs have accessible names and the current page is exposed',()=>{
+  const xml=fs.readFileSync(path.join(root,'pages/index/index.wxml'),'utf8')
+  assert.match(xml,/aria-selected=/)
+  for(const tag of xml.match(/<input\b[^>]+>/g))assert.match(tag,/aria-label=/)
+  for(const tag of xml.match(/<picker\b[^>]+>/g))assert.match(tag,/aria-label=/)
+})
