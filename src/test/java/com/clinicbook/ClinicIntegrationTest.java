@@ -59,7 +59,7 @@ class ClinicIntegrationTest {
     }
     @BeforeEach void fixture() {
         assertThat(db.queryForObject("select database()",String.class)).isEqualTo("clinicbook_test");
-        for(String table:List.of("notice","outbox","holds","queue_entry","appointment","eligibility","booking_request","slot","period","shifts"))
+        for(String table:List.of("subscription","notice","outbox","holds","queue_entry","appointment","eligibility","booking_request","slot","period","shifts"))
             db.update("delete from "+table);
         Set<String> keys=redis.keys("cb:*");
         if(keys!=null && !keys.isEmpty())redis.delete(keys);
@@ -229,6 +229,169 @@ class ClinicIntegrationTest {
         join(b,2,p).expect(200);
         call(a,"bookings/"+id+"/cancel",of()).expect(200);
         assertThat(orders.getHold(active()).expires()).isEqualTo(now+80000);
+    }
+    @Autowired Sessions sessions;
+    @Autowired BookingApi booking;
+    @Autowired HotData hot;
+    @Autowired org.springframework.transaction.support.TransactionTemplate tx;
+
+    @Test void c01_hundredKioskAndWechatSessionsOneSlot() throws Exception {
+        publish(1);
+        var p=pid(0);
+        var jobs=new ArrayList<Callable<Reply>>();
+        for(int j=0;j<100;j++){
+            final int id=5000+j;
+            db.update("insert ignore into account(id) values(?)",id);
+            db.update("insert ignore into patient values(?,'test',?)",id,id);
+            db.update("insert ignore into binding values(?,?)",id,id);
+            var token=sessions.token(new Domain.Actor(id,false),j%2==0?"kiosk":"wechat").get("token").toString();
+            jobs.add(()->book(token,id,p,key()));
+        }
+        var result=race(jobs);
+        assertThat(result).filteredOn(r->r.status()==200 && "BOOKED".equals(r.get("state"))).hasSize(1);
+        assertThat(result).filteredOn(r->r.status()==409).hasSize(99);
+        assertThat(count("eligibility")).isOne();
+        assertThat(count("appointment")).isOne();
+        assertThat(redis.opsForSet().size("cb:free:"+p)).isZero();
+    }
+    @Test void c03_hundredColdReadsWithBookingRebuildOnlyOnce() throws Exception {
+        publish(1);
+        var p=pid(0);
+        String query=schedule();
+        long before=hot.reads.get();
+        var tasks=new ArrayList<Callable<Reply>>();
+        for(int i=0;i<100;i++)tasks.add(()->call("",query,null));
+        tasks.add(()->book(a,1,p,key()));
+        for(var r:race(tasks))r.expect(200);
+        assertThat(call("",query,null).get("items")).contains("available=0");
+        assertThat(hot.reads.get()-before).isOne();
+    }
+    @Test void c04_crashBeforeCommitImpossibleLateWriteAndLostResponse(){
+        publish(1);
+        String p=pid(0);
+        String req=key();
+        var period=hot.meta(Long.parseLong(p));
+        var input=new Domain.Booking(1,period.id(),req);
+        long slot=hot.reserve(new Domain.Actor(1,false),input,period);
+        assertThat(slot).isPositive();
+        assertThat(call(a,"bookings/requests/"+req,null).expect(200).get("state")).isEqualTo("PENDING");
+        assertThat(join(b,2,p).expect(409).get("error")).isEqualTo("ALLOCATING");
+        booking.recover();
+        assertThat(redis.opsForSet().size("cb:free:"+p)).isZero();
+        redis.opsForZSet().add("cb:pending",req,1);
+        booking.recover();booking.recover();
+        assertThat(book(a,1,p,req).expect(200).get("state")).isEqualTo("TERMINATED");
+        assertThat(count("appointment")).isZero();
+        assertThat(redis.opsForSet().size("cb:free:"+p)).isOne();
+        String next=key(), visit=book(b,2,p,next).expect(200).id();
+        assertThat(call(b,"bookings/requests/"+next,null).expect(200).id()).isEqualTo(visit);
+        assertThat(book(b,2,p,next).expect(200).id()).isEqualTo(visit);
+        assertThat(count("appointment")).isOne();
+    }
+    @Test void c04_databaseRollbackCannotLeakOrDuplicateSlot(){
+        publish(1);
+        var p=pid(0);String request=key();
+        db.execute("CREATE TRIGGER clinic_test_appointment BEFORE INSERT ON appointment FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='rollback test'");
+        try {
+            assertThat(book(a,1,p,request).expect(200).get("state")).isEqualTo("PENDING");
+        }finally{db.execute("DROP TRIGGER IF EXISTS clinic_test_appointment");}
+        assertThat(count("appointment")).isZero();
+        assertThat(count("eligibility")).isZero();
+        redis.opsForZSet().add("cb:pending",request,1);
+        booking.recover();booking.recover();
+        assertThat(redis.opsForSet().size("cb:free:"+p)).isOne();
+        assertThat(call(a,"bookings/requests/"+request,null).get("state")).isEqualTo("TERMINATED");
+    }
+    Domain.Hold giveToB(){
+        publish(1);
+        String p=pid(0),visit=book(a,1,p,key()).expect(200).id();
+        join(b,2,p).expect(200);join(c,3,p).expect(200);
+        call(a,"bookings/"+visit+"/cancel",of()).expect(200);
+        return orders.getHold(active());
+    }
+    @Test void c07_confirmWaitingForLockCrossesDeadline() throws Exception {
+        var h=giveToB();
+        var started=new CountDownLatch(1);
+        var pool=Executors.newSingleThreadExecutor();
+        try{
+            var response=tx.execute(s->{
+                scheduleDb.lock(h.periodId());
+                long deadline=scheduleDb.now()+600;
+                db.update("update holds set expires=? where id=?",deadline,h.id());
+                Future<Reply> pending=pool.submit(()->{started.countDown();return call(b,"holds/"+h.id()+"/confirm",of());});
+                try {assertThat(started.await(3,TimeUnit.SECONDS)).isTrue();Thread.sleep(750);}
+                catch(InterruptedException e){throw new AssertionError(e);}
+                assertThat(pending.isDone()).isFalse();
+                return pending;
+            });
+            response.get(10,TimeUnit.SECONDS).expect(409);
+            dispatch.scan();
+            assertThat(orders.getHold(active()).patientId()).isEqualTo(3);
+        }finally{pool.shutdownNow();}
+    }
+    @Test void c09_committedConfirmationRetainsLocalHistoryWhenSenderRestarts(){
+        var h=giveToB();
+        db.update("update outbox set due=1,lease='lost' where kind='EXPIRE'");
+        call(b,"holds/"+h.id()+"/confirm",of()).expect(200);
+        dispatch.deliver();dispatch.deliver();
+        assertThat(count("notice where kind='HELD'")).isOne();
+        assertThat(count("notice where kind='CONFIRMED'")).isOne();
+        assertThat(count("outbox where kind='EXPIRE' and status='SCAN' and expires="+h.expires())).isOne();
+        var msg=new Domain.Expiry("replay",h.periodId(),h.slotId(),h.id(),h.expires());
+        assertThat(transfer.expire(msg)).isFalse();
+        assertThat(count("appointment where state='BOOKED'")).isOne();
+    }
+    @Test void c10_confirmFirstThenStopAndCloseAll(){
+        var h=giveToB();
+        call(b,"holds/"+h.id()+"/confirm",of()).expect(200);
+        call(admin,"admin/shifts/"+shift()+"/stop",of("reason","停诊")).expect(200);
+        dispatch.deliver();
+        assertThat(count("slot where state!='CLOSED'")).isZero();
+        assertThat(count("eligibility")).isZero();
+        assertThat(count("notice where kind='STOP'")).isEqualTo(2);
+        assertThat(count("appointment where state='BOOKED'")).isZero();
+    }
+    @Test void c10_concurrentConfirmAndStop() throws Exception {
+        var h=giveToB();
+        String stop="admin/shifts/"+shift()+"/stop";
+        var results=race(List.of(()->call(b,"holds/"+h.id()+"/confirm",of()),()->call(admin,stop,of("reason","停诊"))));
+        results.get(1).expect(200);
+        assertThat(results.get(0).status()).isIn(200,409);
+        assertThat(count("slot where state!='CLOSED'")).isZero();
+        assertThat(count("eligibility")).isZero();
+        assertThat(count("appointment where state='BOOKED'")).isZero();
+    }
+    @Test void a09_wxFailureRetriesWhileLocalNoticeRemainsUnique(){
+        var h=giveToB();
+        var wx=org.mockito.Mockito.mock(WeChat.class);
+        wx.template="test-template";
+        var fake=new Dispatch(scheduleDb,orders,dispatch.events,dispatch.users,transfer,
+            new org.springframework.beans.factory.support.DefaultListableBeanFactory().getBeanProvider(RocketExpiry.class),wx);
+        db.update("update account set openid='test-open' where id=2");
+        try{
+            dispatch.events.subscribe(h.queueId(),2,scheduleDb.now());
+            org.mockito.Mockito.doThrow(new IllegalStateException()).doNothing().when(wx).send("test-open",h.expires());
+            fake.deliver();
+            assertThat(count("notice where kind='HELD'")).isOne();
+            assertThat(count("outbox where kind='HELD' and retries=1")).isOne();
+            db.update("update outbox set due=1 where kind='HELD'");
+            fake.deliver();fake.deliver();
+            org.mockito.Mockito.verify(wx,org.mockito.Mockito.times(2)).send("test-open",h.expires());
+            assertThat(count("notice where kind='HELD'")).isOne();
+            assertThat(count("subscription where state='SENT'")).isOne();
+            assertThat(orders.getHold(h.id()).expires()).isEqualTo(h.expires());
+        }finally{db.update("update account set openid=null where id=2");}
+    }
+    @Test void f10_adminReportsBacklogAndScans(){
+        var h=giveToB();
+        db.update("update holds set expires=1 where id=?",h.id());
+        var s=call(admin,"admin/stats",null).expect(200);
+        assertThat(Long.parseLong(s.get("overdueMs"))).isPositive();
+        dispatch.scan();
+        var after=call(admin,"admin/stats",null).expect(200);
+        assertThat(after.get("overdueMs")).isEqualTo("0");
+        assertThat(Long.parseLong(after.get("expiryQueries"))).isGreaterThan(Long.parseLong(s.get("expiryQueries")));
+        assertThat(after.body()).containsKeys("pendingRequests","oldestPendingMs");
     }
     @Test void c06_failedOutboxRollsBackWholeReturn(){
         publish(1);var p=pid(0);

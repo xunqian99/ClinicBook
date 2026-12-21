@@ -45,3 +45,16 @@ test('patient history is cleared from memory when the session ends',()=>{
   for (const key of ['appointments','queues','notices','patients']) assert.equal(page.data[key].length,0)
   assert.equal(page.data.patient,0)
 })
+test('a failed schedule refresh removes previously clickable results',async()=>{
+  let page
+  vm.runInNewContext(fs.readFileSync(path.join(root,'pages/index/index.js'),'utf8'),{
+    Page:o=>{page=o},getApp:()=>({globalData:{apiBase:'http://localhost'}}),require:()=>rules,wx:{}})
+  page.setData=patch=>Object.assign(page.data,patch)
+  page.setData({department:1,schedules:[{available:0}]})
+  page.api=async()=>{throw new Error('NETWORK')}
+  await assert.rejects(()=>page.refresh(),/NETWORK/)
+  assert.equal(page.data.schedules.length,0)
+})
+test('missing inventory is not a full period',()=>{
+  assert.equal(rules.action({state:'PUBLISHED',opens:1,closes:10},2),'暂时无法查询')
+})
