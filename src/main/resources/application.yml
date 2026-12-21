@@ -1,0 +1,39 @@
+server:
+  address: ${CLINIC_BIND:127.0.0.1}
+  port: ${CLINIC_PORT:8089}
+spring:
+  datasource:
+    url: jdbc:mysql://${CLINIC_DB_HOST:127.0.0.1}:${CLINIC_DB_PORT:3306}/${CLINIC_DB:clinicbook}?serverTimezone=Asia/Shanghai&useUnicode=true&characterEncoding=UTF-8
+    username: ${CLINIC_DB_USER:root}
+    password: ${CLINIC_DB_PASSWORD:}
+    hikari:
+      transaction-isolation: TRANSACTION_READ_COMMITTED
+      maximum-pool-size: 24
+      connection-timeout: 4000
+  redis:
+    host: ${CLINIC_REDIS_HOST:127.0.0.1}
+    port: ${CLINIC_REDIS_PORT:6379}
+    database: ${CLINIC_REDIS_DB:0}
+    password: ${CLINIC_REDIS_PASSWORD:}
+    timeout: 3s
+  sql:
+    init:
+      mode: always
+      encoding: UTF-8
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    arg-name-based-constructor-auto-mapping: true
+    default-statement-timeout: 10
+clinic:
+  demo: ${CLINIC_DEMO:false}
+  bench: ${CLINIC_BENCH:false}
+  jobs: ${CLINIC_JOBS:true}
+  mq: ${CLINIC_MQ:true}
+  endpoint: ${CLINIC_MQ_ENDPOINT:127.0.0.1:8081}
+  hold-ms: ${CLINIC_HOLD_MS:300000}
+  scan-ms: ${CLINIC_SCAN_MS:30000}
+  appid: ${WX_APPID:}
+  secret: ${WX_SECRET:}
+  template: ${WX_HOLD_TEMPLATE:}
+  fields: ${WX_TEMPLATE_FIELDS:thing1,time2}
