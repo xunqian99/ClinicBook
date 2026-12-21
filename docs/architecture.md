@@ -71,3 +71,35 @@ sequenceDiagram
 ## 演示与真实服务
 
 演示身份、测试验证码、压测直连路径必须显式开启，默认关闭。测试库与开发库分离，禁止在真实诊疗系统或微信服务上压测。微信 AppID 在本地工程配置，AppSecret、数据库口令、订阅模板由部署环境提供。第三方消息只含事件所需字段，保留业务单号供本地对账。
+
+## 接口索引
+
+以下路径统一带 `/api` 前缀。GET 表示查询，其他操作使用 POST。受保护请求携带 `Authorization` 原始令牌。领域错误体使用 `error` 字段。查询接口和写入 DTO 见 [Java 源码](../src/main/java/com/clinicbook)，表结构及索引见 [schema.sql](../src/main/resources/schema.sql)。
+
+| 需求 | 路径 | 调用约定 |
+| --- | --- | --- |
+| F01 | `/auth/code`、`/auth/login`、`/auth/wechat`、`/auth/logout` | 模拟手机号或微信临时凭证。一个令牌对应一个办理人及渠道，退出仅撤销当前令牌 |
+| F02 | GET `/patients`、GET `/patients/{id}/delegates`、`/patients/{id}/invite`、`/bind`、`/revoke` | 后三项均接在档案编号之后。绑定交一次性验证码，撤销交代办账号 ID。管理员不能绑定或代办 |
+| F03 | `/admin/departments`、`/admin/doctors`、`/admin/shifts`、`/admin/shifts/{id}/edit`、`/publish` | 仅管理员。草稿含 doctorId 和 periods 数组。GET 班次列表及详情提供各时段汇总 |
+| F04 | GET `/catalog`、GET `/schedule?department=1&date=YYYY-MM-DD` | 可匿名访问。返回服务端时间，区分停诊、未开放、已满和已截止 |
+| F05、F06 | `/bookings`、GET `/bookings/requests/{request}` | 提交 patient、period 和 request，重试沿用 request。PENDING 表示待核实，BOOKED 才能展示凭证 |
+| F07、F08 | `/waitlist`、`/waitlist/{id}/exit`、`/bookings/{id}/cancel` | 候补只交 patient 和 period。ALLOCATING 提示暂时分配中，SLOTS_AVAILABLE 可直接预约 |
+| F09、F10 | `/holds/{id}/confirm`、`/holds/{id}/decline` | 使用当前轮次的预占单号，过期或被取代返回 HOLD_INVALID |
+| F11 | GET `/records?patient=1`、`/waitlist/{id}/subscribe` | 每次检查当前绑定，订阅限发起人。站内提醒关联原预占状态，晚到不重置倒计时 |
+| F12 | GET `/admin/shifts/{id}/impact`、`/admin/shifts/{id}/stop` | 先预览再提交 reason，提交时在事务内重查受影响记录 |
+
+## 缓存和故障处理
+
+| 状态 | 保存方式与恢复约束 |
+| --- | --- |
+| 会话 | Redis 会话按令牌续期，自助机 2 分钟、微信 30 分钟。自助机主动检测空闲时间，自动刷新记录不延长界面停留 |
+| 排班 | 按科室与日期缓存 300 秒，空结果 15 秒。每 30 秒预热即将放号的排班。发布或停诊变更版本并删除旧值 |
+| 预占与库存 | 仅支持单实例 Redis 多键脚本。`cb:free` 为具体号源集合，`cb:owners`、`cb:guard`、`cb:req` 和 `cb:pending` 保存未决归属。重建时持有时段锁，过滤尚未结算的预占 |
+| 直接受理补偿 | 每 5 秒检查至少等待 15 秒的申请，批量上限 100。必须先在主库终结受理，再按原归属清理缓存。全量丢失 Redis 未决元数据时需结合持久化结果对账 |
+| 候补 | `queue_entry(period_id,seq)` 决定顺序，ZSet 只展示名次。当前实现按时段重建排名，队列很长时需要单独评估更新成本 |
+| 本地消息 | 每 250 毫秒检查可认领事件，租约 30 秒，同一类型与业务引用唯一。失败指数退避，累计 8 次后标为 FAILED 供排查。站内消息与微信发送分别控制重试 |
+| 到期 | 时间轮通知和持久化扫描调用同一事务。扫描按 `(state,expires,id)` 取至多 100 条。双实例各自扫描，以时段行锁和当前预占号防重。消费者重启期间保留扫描，详见[故障演练](performance.md) |
+
+### 观测及排障
+
+管理员读取 GET `/api/admin/stats` 可查看进程内排班回源次数、到期扫描次数、全局最长逾期时间、未决请求数、最长未决时间和事件分类统计。多实例只累加进程计数，共享库指标取一份。当 `overdueMs` 持续增加时，检查后台任务、主库锁等待、Proxy 连通性和消费组积压。对 FAILED 事件先核实所指预占、当前号源和原截止，避免重放旧轮次时扩大影响。生产监控仍需从 Broker 接入实际消费积压与死信指标。
