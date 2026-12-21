@@ -73,6 +73,19 @@ class ClinicIntegrationTest {
     String pid(int index) {return db.queryForList("select id from period order by starts",String.class).get(index);}
     String shift(){return db.queryForObject("select id from shifts",String.class);}
     String schedule(){return "schedule?department=1&date="+date;}
+    @Test void calendarWeekIsBoundedAndKeepsTheSingleDayContract() {
+        var first=LocalDate.parse(date).minusDays(1);
+        var path="schedule?department=1&date="+first;
+        String id=call(admin,"admin/shifts",draft(2)).expect(200).id();
+        assertThat(call("",path+"&days=7",null).expect(200).body.get("items")).isEqualTo(List.of());
+        call(admin,"admin/shifts/"+id+"/publish",of()).expect(200);
+        assertThat(call("",path,null).expect(200).body.get("items")).isEqualTo(List.of());
+        assertThat(call("",path+"&days=7",null).expect(200).body.get("items"))
+            .isEqualTo(call("",schedule(),null).expect(200).body.get("items"));
+        call("",path+"&days=8",null).expect(400);
+        call("",path+"&days=0",null).expect(400);
+        call("","schedule?department=1&date=2026-02-30",null).expect(400);
+    }
     @Test void a01a02_sessionsAndRevocation() {
         String other=login("18800000001");
         call(other,"auth/logout",of()).expect(200);
