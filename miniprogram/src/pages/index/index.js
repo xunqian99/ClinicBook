@@ -81,7 +81,8 @@ Page({
   },
   queue(r,t){
     const can=rules.canConfirm(r,t)
-    return {...slot(r),can,remaining:can?Math.ceil((r.expires-t)/1000):0,
+    const remaining=can?Math.ceil((r.expires-t)/1000):0
+    return {...slot(r),can,remaining,countdown:rules.countdown(remaining),
       until:r.expires?iso(r.expires).slice(5,19).replace('T',' '):'',
       status:r.state==='HELD'&&!can?'已到期':labels[r.state]}
   },

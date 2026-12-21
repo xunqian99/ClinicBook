@@ -6,6 +6,10 @@ function action(item,now){
   return item.available>0?'预约':'候补'
 }
 function canConfirm(item,now){return item.state==='HELD' && now<item.expires}
+function countdown(seconds){
+  return [Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60]
+    .map(n=>String(n).padStart(2,'0')).join(':')
+}
 function subscribe(request,template,onGrant){
   if(!template || !request)return Promise.resolve(false)
   return new Promise((resolve,reject)=>request({
@@ -17,4 +21,4 @@ function subscribe(request,template,onGrant){
     fail(){resolve(false)}
   }))
 }
-module.exports={action,canConfirm,subscribe}
+module.exports={action,canConfirm,countdown,subscribe}

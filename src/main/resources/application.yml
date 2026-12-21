@@ -38,7 +38,7 @@ clinic:
   jobs: ${CLINIC_JOBS:true}
   mq: ${CLINIC_MQ:true}
   endpoint: ${CLINIC_MQ_ENDPOINT:127.0.0.1:8081}
-  hold-ms: ${CLINIC_HOLD_MS:300000}
+  hold-ms: ${CLINIC_HOLD_MS:3600000}
   scan-ms: ${CLINIC_SCAN_MS:30000}
   appid: ${WX_APPID:}
   secret: ${WX_SECRET:}

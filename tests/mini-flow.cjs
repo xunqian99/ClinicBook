@@ -65,7 +65,9 @@ async function main(){
     await a.perform('cancel',at(0,a.data.appointments[0].id))
     await b.refresh()
     assert.equal(b.data.queues[0].can,true)
-    assert.ok(b.data.queues[0].remaining<=300)
+    const {remaining,countdown}=b.data.queues[0]
+    assert.ok(remaining>3500 && remaining<=3600)
+    assert.match(countdown,/^(01:00:00|00:5[89]:[0-5]\d)$/)
     await b.perform('decline',at(0,b.data.queues[0].holdId))
     await c.refresh()
     assert.equal(c.data.queues[0].can,true)

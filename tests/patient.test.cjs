@@ -17,6 +17,13 @@ test('server clock governs patient actions, including the exact expiry boundary'
   assert.equal(rules.canConfirm({state:'HELD',expires:50},49),true)
   assert.equal(rules.canConfirm({state:'EXPIRED',expires:50},49),false)
 })
+test('hold countdown distinguishes a full hour from the last minute and second',()=>{
+  assert.equal(rules.countdown(3600),'01:00:00')
+  assert.equal(rules.countdown(3599),'00:59:59')
+  assert.equal(rules.countdown(60),'00:01:00')
+  assert.equal(rules.countdown(1),'00:00:01')
+  assert.equal(rules.countdown(0),'00:00:00')
+})
 test('a rejected subscription never calls the backend to grant it',async()=>{
   let tries=0
   const request = kind=>opts=>opts.success({tid:kind})

@@ -94,7 +94,7 @@ async function main(){
     await click(dialog(a),'确认退号')
     await a.getByText('已退号',{exact:true}).first().waitFor()
     await click(b,'刷新')
-    await b.getByText(/剩余\s*\d+:\d{2}/).first().waitFor()
+    await b.getByText(/剩余\s*(01:00:00|00:59:[0-5]\d)/).first().waitFor()
     await click(b,'确认留号')
     await click(dialog(b),'确认留号')
     await b.getByText('已预约',{exact:true}).first().waitFor()

@@ -28,7 +28,7 @@
         <text class="detail">{{item.action==='未放号'?item.openAt+' 放号':item.action==='预约'?'剩余 '+item.available+' 个名额':item.action==='候补'?'号源已满':item.reason||item.action}}</text><view class="detail">挂号截止 {{item.closeAt}}</view></view>
       <button bindtap="book" disabled="{{loading||!(item.action==='预约'||item.action==='候补')}}" data-index="{{index}}">{{item.action}}</button>
     </view>
-    <view class="detail note">同一就诊人每个班次只能占一个号。候补按时段内登记顺序分配。留号默认保留 5 分钟，最晚至挂号截止，请按提示及时确认。</view>
+    <view class="detail note">同一就诊人每个班次只能占一个号。候补按时段内登记顺序分配。每轮默认留号 1 小时，最晚至挂号截止，请按提示及时确认。</view>
   </block>
   <view wx:elif="{{!logged}}" class="empty">请登录后查看</view>
   <block wx:elif="{{tab==='预约'}}">
@@ -53,7 +53,7 @@
         </view>
       </block>
       <block wx:if="{{item.can}}">
-        <view>请于 {{item.until}} 前确认，还剩 {{item.remaining}} 秒</view>
+        <view>请于 {{item.until}} 前确认，剩余 {{item.countdown}}</view>
         <view class="row actions"><button class="quiet" bindtap="decline" data-id="{{item.holdId}}">放弃</button><button bindtap="confirmHold" data-id="{{item.holdId}}">确认留号</button></view>
       </block>
     </view>

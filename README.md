@@ -1,6 +1,6 @@
 # ClinicBook 门诊预约与候补
 
-患者可以在电脑端网上预约平台或微信小程序挂号。网页版支持按科室和医生搜索、查看七天排班、翻周查号。满号时按时段登记候补，退号优先留给队首。默认留号 5 分钟，最晚到挂号截止。同一就诊人同一班次最多有一份有效预约、候补或留号。管理员可发布多时段排班，也能预览停诊影响并逐人通知。
+患者可以在电脑端网上预约平台或微信小程序挂号。网页版支持按科室和医生搜索、查看七天排班、翻周查号。满号时按时段登记候补，退号优先留给队首。每轮默认留号 1 小时，最晚到挂号截止。同一就诊人同一班次最多有一份有效预约、候补或留号。管理员可发布多时段排班，也能预览停诊影响并逐人通知。
 
 [需求规格与验收用例](docs/ClinicBook-需求规格说明书.md) · [架构与事务设计](docs/architecture.md) · [开发路线及验收记录](docs/roadmap.md) · [实测数据](docs/performance.md) · [小程序配置](miniprogram/README.md)
 
@@ -76,7 +76,7 @@ Windows 可用发行包对应的启动脚本或 Java 入口。应用连接 Proxy
 | `CLINIC_DB_USER`、`CLINIC_DB_PASSWORD` | 业务库账号与口令 |
 | `CLINIC_REDIS_HOST`、`CLINIC_REDIS_PORT`、`CLINIC_REDIS_DB`、`CLINIC_REDIS_PASSWORD` | 默认本机 6379、库 0 |
 | `CLINIC_MQ`、`CLINIC_MQ_ENDPOINT` | 默认启用，本机 Proxy 8081 |
-| `CLINIC_HOLD_MS`、`CLINIC_SCAN_MS` | 留号 300000 毫秒，扫描间隔 30000 毫秒 |
+| `CLINIC_HOLD_MS`、`CLINIC_SCAN_MS` | 留号 3600000 毫秒（1 小时），扫描间隔 30000 毫秒 |
 | `CLINIC_JOBS` | 默认启用发件、预热、补偿和扫描任务 |
 | `CLINIC_DEMO`、`CLINIC_BENCH` | 分别开启模拟身份和对照测试路径，两者默认关闭 |
 | `WX_APPID`、`WX_SECRET`、`WX_HOLD_TEMPLATE`、`WX_TEMPLATE_FIELDS` | 后端微信配置，详见[小程序说明](miniprogram/README.md) |

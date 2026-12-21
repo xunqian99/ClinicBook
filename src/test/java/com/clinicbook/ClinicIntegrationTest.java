@@ -268,6 +268,17 @@ class ClinicIntegrationTest {
         dispatch.deliver();dispatch.deliver();
         assertThat(count("notice where kind='HELD'")).isEqualTo(2);
     }
+    @Test void defaultHoldLastsOneHourPerPatientAndEventsUseTheSameDeadline(){
+        var first=giveToB();
+        call(b,"holds/"+first.id()+"/decline",of()).expect(200);
+        var next=orders.getHold(active());
+        assertThat(next.patientId()).isEqualTo(3);
+        for(var hold:List.of(first,next)){
+            assertThat(hold.expires()-hold.created()).isEqualTo(Duration.ofHours(1).toMillis());
+            assertThat(db.queryForList("SELECT kind FROM outbox WHERE ref=? AND expires=?",
+                String.class,hold.id(),hold.expires())).contains("HELD","EXPIRE");
+        }
+    }
     @Test void a08_deadlineAndGate() {
         publish(1); var p=pid(0);
         long now=scheduleDb.now();
