@@ -363,6 +363,95 @@ class ClinicIntegrationTest {
         assertThat(redis.opsForSet().size("cb:free:"+p)).isOne();
         assertThat(call(a,"bookings/requests/"+request,null).get("state")).isEqualTo("TERMINATED");
     }
+    @SuppressWarnings("unchecked")
+    long cacheStat(String key){
+        var stats=call(admin,"admin/stats",null).expect(200);
+        assertThat(stats.body).containsKey("cache");
+        return ((Number)((Map<String,Object>)stats.body.get("cache")).get(key)).longValue();
+    }
+    @Test void c11_emptyDaysAndUnknownDepartmentsDoNotCreateUserControlledKeys() throws Exception {
+        publish(1);
+        long before=hot.reads.get();
+        var tasks=new ArrayList<Callable<Reply>>();
+        for(int i=0;i<100;i++){
+            String path="schedule?department="+(i%2==0?1:7000+i)+"&date="+LocalDate.parse(date).plusDays(i+1);
+            tasks.add(()->call("",path,null));
+        }
+        for(var reply:race(tasks))assertThat(reply.expect(200).body.get("items")).isEqualTo(List.of());
+        assertThat(hot.reads.get()).isEqualTo(before);
+        assertThat(redis.keys("cb:calendar:*")).isEmpty();
+        assertThat(call("",schedule(),null).expect(200).get("items")).contains("available=1");
+        call(admin,"admin/shifts/"+shift()+"/stop",of("reason","临时停诊")).expect(200);
+        assertThat(call("",schedule(),null).expect(200).get("items")).contains("STOPPED","available=0");
+    }
+    @Test void c11_periodMissesAreBoundedAndDraftChangesAreVisible() throws Exception {
+        String id=call(admin,"admin/shifts",draft(1)).expect(200).id();
+        var deleted=pid(0);
+        book(a,1,deleted,key()).expect(409);
+        call(admin,"admin/shifts/"+id+"/edit",draft(2)).expect(200);
+        var jobs=new ArrayList<Callable<Reply>>();
+        for(int i=0;i<12;i++)jobs.add(()->book(a,1,deleted,key()));
+        for(var r:race(jobs))r.expect(404);
+        join(b,2,deleted).expect(404);
+        assertThat(redis.getExpire("cb:meta:"+deleted)).isBetween(1L,20L);
+        long reads=cacheStat("periodQueries");
+        for(int i=0;i<20;i++)book(a,1,""+(Long.MAX_VALUE-i),key()).expect(404);
+        assertThat(cacheStat("periodQueries")).isEqualTo(reads);
+        assertThat(redis.keys("cb:meta:*")).hasSize(1);
+        assertThat(count("appointment")).isZero();
+        String live=pid(0);
+        book(a,1,live,key()).expect(409);
+        call(admin,"admin/shifts/"+id+"/publish",of()).expect(200);
+        book(a,1,live,key()).expect(200);
+        assertThat(count("appointment")).isOne();
+    }
+    @Test void c12_weekMissesAreBatchedAndExpiryIsSpread(){
+        for(int i=0;i<14;i++){
+            var w=period(0,2);
+            long t=start+i*86400000L;
+            var data=of("doctorId",1,"periods",List.of(of("starts",t,"ends",t+1800000,"opens",w.get("opens"),
+                "closes",t-3600000,"cancels",t,"capacity",2)));
+            String id=call(admin,"admin/shifts",data).expect(200).id();
+            call(admin,"admin/shifts/"+id+"/publish",of()).expect(200);
+        }
+        var first=LocalDate.parse(date);
+        long before=hot.reads.get();
+        for(var day:List.of(first,first.plusDays(7))){
+            var res=call("","schedule?department=1&date="+day+"&days=7",null).expect(200);
+            assertThat((List<?>)res.body.get("items")).hasSize(7);
+        }
+        assertThat(hot.reads.get()-before).isBetween(2L,3L);
+        var days=new HashSet<Long>();
+        var inventory=new HashSet<Long>();
+        for(int i=0;i<14;i++){
+            String p=pid(i);
+            long ttl=redis.getExpire(hot.calendarKey(1,first.plusDays(i).toString()));
+            long ready=redis.getExpire("cb:ready:"+p);
+            assertThat(ttl).isBetween(230L,360L);
+            assertThat(ready).isBetween(530L,660L);
+            assertThat(redis.getExpire("cb:free:"+p)-ready).isBetween(9L,11L);
+            days.add(ttl);inventory.add(ready);
+        }
+        assertThat(days).hasSizeGreaterThan(1);
+        assertThat(inventory).hasSizeGreaterThan(1);
+        assertThat(cacheStat("peakLoads")).isBetween(1L,cacheStat("maxLoads"));
+    }
+    @Test void c13_redisOutageGivesReadOnlyCalendarAndDoesNotHideSqlErrors(){
+        publish(1);
+        var disconnected=org.mockito.Mockito.mock(org.springframework.data.redis.core.StringRedisTemplate.class);
+        org.mockito.Mockito.when(disconnected.opsForValue())
+            .thenThrow(new org.springframework.data.redis.RedisConnectionFailureException("test"));
+        var isolated=new HotData(disconnected,tx,hot.redisson,orders,scheduleDb,hot.json);
+        var api=new ScheduleApi(scheduleDb,isolated,tx,null,null,null);
+        var result=(Map<?,?>)api.schedule(1,date,7,false);
+        assertThat(result.get("degraded")).isEqualTo(true);
+        var rows=(List<?>)result.get("items");
+        assertThat(rows).hasSize(2);
+        assertThat(rows).allSatisfy(row->assertThat(((Map<?,?>)row).get("available")).isEqualTo(-1));
+        assertThat(isolated.reads.get()).isOne();
+        org.assertj.core.api.Assertions.assertThatThrownBy(()->isolated.meta(1))
+            .isInstanceOf(org.springframework.data.redis.RedisConnectionFailureException.class);
+    }
     Domain.Hold giveToB(){
         publish(1);
         String p=pid(0),visit=book(a,1,p,key()).expect(200).id();
