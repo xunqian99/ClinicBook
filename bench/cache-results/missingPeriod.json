@@ -1,0 +1,110 @@
+[
+  {
+    "statuses": {
+      "404": 10
+    },
+    "latencyMs": [
+      27,
+      75,
+      26,
+      74,
+      27,
+      75,
+      26,
+      74,
+      26,
+      75
+    ],
+    "perNode": [
+      0,
+      0
+    ],
+    "mysql": [
+      0,
+      1,
+      0
+    ],
+    "peakLoads": [
+      6,
+      6
+    ],
+    "indexQueries": 1,
+    "periodQueries": 0,
+    "inventoryRebuilds": 0,
+    "coalescedLoads": 3,
+    "rejectedLoads": 0,
+    "degradedRequests": 0
+  },
+  {
+    "statuses": {
+      "404": 10
+    },
+    "latencyMs": [
+      13,
+      13,
+      31,
+      13,
+      13,
+      12,
+      12,
+      12,
+      31,
+      12
+    ],
+    "perNode": [
+      0,
+      0
+    ],
+    "mysql": [
+      0,
+      0,
+      0
+    ],
+    "peakLoads": [
+      6,
+      6
+    ],
+    "indexQueries": 0,
+    "periodQueries": 0,
+    "inventoryRebuilds": 0,
+    "coalescedLoads": 0,
+    "rejectedLoads": 0,
+    "degradedRequests": 0
+  },
+  {
+    "statuses": {
+      "404": 10
+    },
+    "latencyMs": [
+      33,
+      33,
+      12,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      12
+    ],
+    "perNode": [
+      0,
+      0
+    ],
+    "mysql": [
+      0,
+      0,
+      0
+    ],
+    "peakLoads": [
+      6,
+      6
+    ],
+    "indexQueries": 0,
+    "periodQueries": 0,
+    "inventoryRebuilds": 0,
+    "coalescedLoads": 0,
+    "rejectedLoads": 0,
+    "degradedRequests": 0
+  }
+]

@@ -81,6 +81,12 @@ Windows 可用发行包对应的启动脚本或 Java 入口。应用连接 Proxy
 | `CLINIC_DEMO`、`CLINIC_BENCH` | 分别开启模拟身份和对照测试路径，两者默认关闭 |
 | `WX_APPID`、`WX_SECRET`、`WX_HOLD_TEMPLATE`、`WX_TEMPLATE_FIELDS` | 后端微信配置，详见[小程序说明](miniprogram/README.md) |
 
+## 排班缓存与故障演练
+
+缓存命中时只刷新动态余号。集中失效时按科室合并同周查询，未知科室和空日期由索引过滤。Redis 暂不可用时，网页和微信小程序可继续查看出诊时间，余号显示暂时无法查询，暂停预约和候补。恢复后刷新页面，若会话丢失需重新登录。
+
+[查看缓存专项压测、故障演练及复跑步骤](docs/cache.md) · [查看缓存键及管理指标](docs/architecture.md#缓存和故障处理)
+
 ## 回归测试
 
 普通 `mvn test` 运行不依赖外部服务的测试。HTTP 集成测试须先创建空的 `clinicbook_test` 库，启动**专用本机** MySQL 和 Redis。测试会清空该库的挂号相关表及 Redis 逻辑库 13 中的 `cb:*` 测试键。故障注入需要测试库的建删触发器权限。测试不需要 RocketMQ，真实双实例联测和 JMeter 命令见[压测说明](docs/performance.md)。

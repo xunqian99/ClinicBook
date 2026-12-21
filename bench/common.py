@@ -6,7 +6,7 @@ ROOT=Path(__file__).resolve().parent
 PORTS=[int(x) for x in os.getenv("CLINIC_PORTS","18089,18090").split(",")]
 DBPORT=int(os.getenv("CLINIC_DB_PORT","13316"))
 DB=os.getenv("CLINIC_DB","clinicbook")
-assert DB in ("clinicbook","clinicbook_bench") and DBPORT!=3306, "Run on isolated local database"
+assert DB in ("clinicbook","clinicbook_bench","clinicbook_cachetest") and DBPORT!=3306, "Run on isolated local database"
 def sql(query):
     cmd=["mysql","--no-defaults","--default-character-set=utf8mb4","-h","127.0.0.1","-P",str(DBPORT),"-u",os.getenv("CLINIC_DB_USER","root"),"-N","-B",DB,"-e",query]
     return subprocess.check_output(cmd,encoding="utf-8",env=dict(os.environ,MYSQL_PWD=os.getenv("CLINIC_DB_PASSWORD",""))).strip()

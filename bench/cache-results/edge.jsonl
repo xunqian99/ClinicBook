@@ -1,0 +1,3 @@
+{"round": 1, "clients": 100, "rebuilds": 1, "booked": 1, "rejected": 99, "free": 0, "cold": {"p50": 76, "p95": 84, "p99": 85, "max": 85}, "sole": {"p50": 161, "p95": 170, "p99": 172, "max": 175}}
+{"round": 2, "clients": 100, "rebuilds": 1, "booked": 1, "rejected": 99, "free": 0, "cold": {"p50": 68, "p95": 76, "p99": 78, "max": 78}, "sole": {"p50": 117, "p95": 121, "p99": 122, "max": 136}}
+{"round": 3, "clients": 100, "rebuilds": 1, "booked": 1, "rejected": 99, "free": 0, "cold": {"p50": 76, "p95": 82, "p99": 83, "max": 83}, "sole": {"p50": 123, "p95": 129, "p99": 130, "max": 130}}
