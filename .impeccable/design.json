@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-21T05:20:03.866Z",
+  "title": "ClinicBook 网上预约平台",
+  "extensions": {
+    "shadows": [
+      {
+        "name": "dialog",
+        "value": "0 24px 70px #071d3d36",
+        "purpose": "分隔用户核对的信息和底层排班"
+      }
+    ],
+    "motion": [
+      {
+        "name": "enter",
+        "value": "0.2s cubic-bezier(.17,.82,.17,1)",
+        "purpose": "打开核对窗口，减少动效时停用"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "max-1140",
+        "value": "1140px"
+      },
+      {
+        "name": "max-980",
+        "value": "980px"
+      },
+      {
+        "name": "max-810",
+        "value": "810px"
+      },
+      {
+        "name": "max-660",
+        "value": "660px"
+      },
+      {
+        "name": "max-380",
+        "value": "380px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "确认预约",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "就诊人和时段核对完成后提交预约",
+      "html": "<button class=\"primary\">确认预约</button>",
+      "css": ".primary{color:white;background:#1262cf;border:1px solid #1262cf;border-radius:8px;padding:8px 17px;font-size:16px;font-weight:600}.primary:hover{background:#074fae}"
+    }
+  ],
+  "narrative": {
+    "northStar": "按医生和日期查找可约时段",
+    "overview": "电脑端患者可以搜索医生或科室，比较七天出诊安排。选定日期后，先看医生和上下午班次，再看时段、余号和候补入口。核对就诊人和截止时间后才提交。",
+    "keyCharacteristics": [
+      "七天周历",
+      "按班次显示号源",
+      "核对后提交"
+    ],
+    "rules": [],
+    "dos": [
+      "在同一个时段按钮内显示时间、余号和操作。",
+      "同时用文字和颜色标出号满、未放号与已截止。"
+    ],
+    "donts": [
+      "不要把查询失败当成已满。",
+      "不要根据插画补写医生职称、诊费和真实院区信息。"
+    ]
+  }
+}

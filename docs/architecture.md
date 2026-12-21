@@ -2,12 +2,12 @@
 
 ## 决策边界
 
-[需求规格](ClinicBook-需求规格说明书.md)定义 F01 至 F12。患者端为微信原生小程序，院内自助机和排班管理使用网页。渠道只决定交互与审计信息，不能作为就诊人身份。后端使用同一 Spring Boot 应用，可独立启动多份，实例间无共享进程内锁。MySQL 8、Redis 6.2、RocketMQ 5.x 是全部业务基础设施。Java 17 和依赖版本见 [pom.xml](../pom.xml)。
+[需求规格](ClinicBook-需求规格说明书.md)定义 F01 至 F12。患者端为微信原生小程序，网上预约平台和排班管理使用网页。渠道只决定交互与审计信息，不能作为就诊人身份。后端使用同一 Spring Boot 应用，可独立启动多份，实例间无共享进程内锁。MySQL 8、Redis 6.2、RocketMQ 5.x 是全部业务基础设施。Java 17 和依赖版本见 [pom.xml](../pom.xml)。
 
 ```mermaid
 flowchart LR
     W[微信小程序] --> B[Spring MVC]
-    K[院内自助机] --> B
+    K[网上预约平台] --> B
     A[门诊管理台] --> B
     B --> L[会话与就诊授权]
     L --> R[(Redis)]
@@ -81,7 +81,7 @@ sequenceDiagram
 | F01 | `/auth/code`、`/auth/login`、`/auth/wechat`、`/auth/logout` | 模拟手机号或微信临时凭证。一个令牌对应一个办理人及渠道，退出仅撤销当前令牌 |
 | F02 | GET `/patients`、GET `/patients/{id}/delegates`、`/patients/{id}/invite`、`/bind`、`/revoke` | 后三项均接在档案编号之后。绑定交一次性验证码，撤销交代办账号 ID。管理员不能绑定或代办 |
 | F03 | `/admin/departments`、`/admin/doctors`、`/admin/shifts`、`/admin/shifts/{id}/edit`、`/publish` | 仅管理员。草稿含 doctorId 和 periods 数组。GET 班次列表及详情提供各时段汇总 |
-| F04 | GET `/catalog`、GET `/schedule?department=1&date=YYYY-MM-DD` | 可匿名访问。返回服务端时间，区分停诊、未开放、已满和已截止 |
+| F04 | GET `/catalog`、GET `/schedule?department=1&date=YYYY-MM-DD&days=7` | 可匿名访问。days 默认为 1，可取 1 至 7，起始日计入。逐日复用排班缓存并查询余号。返回服务端时间，区分停诊、未开放、已满和已截止 |
 | F05、F06 | `/bookings`、GET `/bookings/requests/{request}` | 提交 patient、period 和 request，重试沿用 request。PENDING 表示待核实，BOOKED 才能展示凭证 |
 | F07、F08 | `/waitlist`、`/waitlist/{id}/exit`、`/bookings/{id}/cancel` | 候补只交 patient 和 period。ALLOCATING 提示暂时分配中，SLOTS_AVAILABLE 可直接预约 |
 | F09、F10 | `/holds/{id}/confirm`、`/holds/{id}/decline` | 使用当前轮次的预占单号，过期或被取代返回 HOLD_INVALID |
@@ -92,7 +92,7 @@ sequenceDiagram
 
 | 状态 | 保存方式与恢复约束 |
 | --- | --- |
-| 会话 | Redis 会话按令牌续期，自助机 2 分钟、微信 30 分钟。自助机主动检测空闲时间，自动刷新记录不延长界面停留 |
+| 会话 | Redis 会话按令牌续期，网页端 2 分钟、微信 30 分钟。网页端主动检测空闲时间，自动刷新记录不延长界面停留 |
 | 排班 | 按科室与日期缓存 300 秒，空结果 15 秒。每 30 秒预热即将放号的排班。发布或停诊变更版本并删除旧值 |
 | 预占与库存 | 仅支持单实例 Redis 多键脚本。`cb:free` 为具体号源集合，`cb:owners`、`cb:guard`、`cb:req` 和 `cb:pending` 保存未决归属。重建时持有时段锁，过滤尚未结算的预占 |
 | 直接受理补偿 | 每 5 秒检查至少等待 15 秒的申请，批量上限 100。必须先在主库终结受理，再按原归属清理缓存。全量丢失 Redis 未决元数据时需结合持久化结果对账 |
