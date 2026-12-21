@@ -30,7 +30,7 @@ test('a rejected subscription never calls the backend to grant it',async()=>{
 test('all WXML actions exist and the home page supports both direct and standby actions',()=>{
   let page
   const read=ext=>fs.readFileSync(path.join(root,'pages/index/index.'+ext),'utf8')
-  vm.runInNewContext(read('js'),{ Page:obj=>{page=obj},getApp:()=>({}),require:()=>rules,wx:{} })
+  vm.runInNewContext(read('js'),{ Page:obj=>{page=obj},getApp:()=>({globalData:{apiBase:'http://127.0.0.1'}}),require:()=>rules,wx:{} })
   const handlers=[...read('wxml').matchAll(/(?:bind|catch):?\w+="([^"]+)"/g)].map(m=>m[1])
   for(const name of handlers)assert.equal(typeof page[name],'function',name)
   for(const name of ['book','exitQueue','decline','confirmHold','cancel','grant','logout'])assert.ok(handlers.includes(name),name)
@@ -38,7 +38,7 @@ test('all WXML actions exist and the home page supports both direct and standby 
 test('patient history is cleared from memory when the session ends',()=>{
   let page
   vm.runInNewContext(fs.readFileSync(path.join(root,'pages/index/index.js'),'utf8'),{
-    Page:o=>{page=o},getApp:()=>({}),require:()=>rules,wx:{removeStorageSync(){},showToast(){}},clearInterval(){}})
+    Page:o=>{page=o},getApp:()=>({globalData:{apiBase:'http://127.0.0.1'}}),require:()=>rules,wx:{removeStorageSync(){},showToast(){}},clearInterval(){}})
   page.setData=patch=>Object.assign(page.data,patch)
   page.setData({patient:1,appointments:[{}],queues:[{}],notices:[{}],patients:[{}]})
   page.reset()

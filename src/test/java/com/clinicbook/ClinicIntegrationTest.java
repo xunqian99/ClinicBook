@@ -98,6 +98,18 @@ class ClinicIntegrationTest {
         return call(who,"bookings",of("patient",patient,"period",period,"request",request));
     }
     static String key(){return UUID.randomUUID().toString();}
+    @Test void a03_adminReadsEditableDraftAndAggregateOnly(){
+        String id=call(admin,"admin/shifts",draft(1)).expect(200).id();
+        String detail="admin/shifts/"+id;
+        call(a,detail,null).expect(403);
+        assertThat(call(admin,detail,null).expect(200).get("periods")).contains("capacity=1");
+        call(admin,detail+"/edit",draft(2)).expect(200);
+        call(admin,detail+"/publish",of()).expect(200);
+        call(admin,detail+"/edit",draft(3)).expect(409);
+        book(a,1,pid(0),key()).expect(200);
+        var summary=call(admin,detail,null).expect(200);
+        assertThat(summary.get("periods")).contains("capacity=2","booked=1").doesNotContain("account","patient","phone");
+    }
     @Test void a05_repeatAndCancel() {
         publish(1);
         String r=key(),p=pid(0),id=book(a,1,p,r).expect(200).id();
