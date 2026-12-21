@@ -26,7 +26,7 @@ def login(n):
     return api("auth/login",dict(phone=phone,code=code))["token"]
 def ts():
     return int(time.time()*1000)
-def publish(capacity=1, periods=1, doctor=1):
+def publish(capacity=1, periods=1, doctor=1, prime=True):
     admin=login(0)
     dates=sql(f"select day_key from shifts where doctor_id={doctor} and state='PUBLISHED'").splitlines()
     date=datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).date()+datetime.timedelta(days=1)
@@ -38,6 +38,8 @@ def publish(capacity=1, periods=1, doctor=1):
         windows.append(dict(starts=start,ends=start+600000,opens=ts()-60000,closes=start-60000,cancels=start,capacity=capacity))
     sid=api("admin/shifts",dict(doctorId=doctor,periods=windows),admin)["id"]
     api(f"admin/shifts/{sid}/publish",{},admin)
+    if not prime:
+        return sid,list(map(int,sql(f"select id from period where shift_id={sid} order by id").splitlines())),str(date)
     items=api(f"schedule?department=1&date={date}")["items"]
     return sid,[x["periodId"] for x in items if x['shiftId']==sid],str(date)
 def book(token,patient,period,node=0):

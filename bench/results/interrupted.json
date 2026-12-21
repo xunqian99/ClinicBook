@@ -1,0 +1,12 @@
+{
+  "label":"schedule-50-cache-2",
+  "attempt":1,
+  "source":"Apache JMeter Summariser",
+  "seconds":90,
+  "totalIncludingWarmup":78568,
+  "errors":50,
+  "maxMs":24562,
+  "errorObserved":"java.net.SocketTimeoutException",
+  "rawAvailable":false,
+  "reason":"The original parser expected numeric HTTP status codes. Temporary JTL was released on conversion failure. This entire group was rerun."
+}

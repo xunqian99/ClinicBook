@@ -1,0 +1,20 @@
+[
+  {
+    "label": "expiry-10-interrupted-1",
+    "jobsOnRestart": false,
+    "waitAfterReadinessSeconds": 90,
+    "publishedExpiryEvents": 10,
+    "stillHeldAtTimeout": 10,
+    "status": "TIMEOUT",
+    "finalAfterEnablingJobs": {"expiredHolds":20,"openSlots":10}
+  },
+  {
+    "label": "expiry-10-brokerOnly-1",
+    "jobsOnRestart": false,
+    "waitAfterReadinessSeconds": 240,
+    "publishedExpiryEvents": 10,
+    "stillHeldAtTimeout": 10,
+    "status": "TIMEOUT",
+    "finalAfterEnablingJobs": {"expiredHolds":20,"openSlots":10}
+  }
+]
