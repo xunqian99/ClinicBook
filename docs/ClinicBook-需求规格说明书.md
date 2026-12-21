@@ -196,7 +196,9 @@ RocketMQ 5.x 的 DELAY 主题为 clinic-hold-expire。调用 [setDeliveryTimesta
 
 ## 09　患者与门诊部如何处理状态变化
 
-### 自助机现场操作
+### 电脑端网上预约平台
+
+原自助机网页入口按网上预约平台设计，保留演示登录和公共设备自动退出。参考[北京清华长庚医院的出诊查询](https://www.btch.edu.cn/xxdt/xwdt/53191.htm)，支持按医生查看出诊日、翻周和选择具体时段。
 
 参考[广东省人民医院的出诊查询](https://www.gdghospital.org.cn/czcx/index.html)提供科室或医生检索，按日期展示排班。参考[北京协和医院的预约指南](https://www.pumch.cn/xhxy/detail/26527.html)，选择出诊时段后再核对就诊人和挂号信息。这里采用单院模拟流程，不接入院区选择、支付或真实凭条。
 
