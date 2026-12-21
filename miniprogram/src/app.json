@@ -1,0 +1,13 @@
+{
+  "pages": ["pages/index/index"],
+  "window": {
+    "navigationBarTitleText": "门诊预约",
+    "navigationBarTextStyle": "black",
+    "navigationBarBackgroundColor": "#f4f8f7",
+    "backgroundColor": "#f4f8f7"
+  },
+  "style": "v2",
+  "componentFramework": "glass-easel",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

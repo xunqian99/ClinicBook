@@ -1,0 +1,8 @@
+.page { padding: 76rpx 40rpx; }
+.brand { color: #126b5d; font-size: 31rpx; font-weight: bold; }
+.title { margin: 12rpx 0 28rpx; font-size: 52rpx; font-weight: 600; }
+.notice { color: #526562; font-size: 26rpx; }
+.guide { margin-top: 42rpx; background: #fff; padding: 0 34rpx; border-radius: 24rpx; }
+.rule { padding: 36rpx 0; color: #49615b; }
+.rule + .rule { border-top: 1rpx solid #dfeae6; }
+.label { margin-bottom: 12rpx; color: #113932; font-size: 34rpx; font-weight: 600; }

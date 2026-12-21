@@ -1,0 +1,37 @@
+# Files supplied for local reference only
+*.docx
+*.doc
+*.pdf
+*.pptx
+~$*
+*简历*
+*面试追问*
+*学习资料*
+*学习文档*
+*.zip
+*.rar
+*.7z
+
+# IDE, build, local config, benchmarks
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+target/
+node_modules/
+.local/
+.env*
+application-local.*
+*.log
+*.jtl
+*.rdb
+*.hprof
+.DS_Store
+Thumbs.db
+
+# WeChat DevTools. The example configuration is tracked separately.
+/miniprogram/project.config.json
+project.private.config.json
+private.*.key

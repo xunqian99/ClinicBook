@@ -1,0 +1,6 @@
+page {
+  background: #f4f8f7;
+  color: #163631;
+  font-size: 30rpx;
+  line-height: 1.6;
+}

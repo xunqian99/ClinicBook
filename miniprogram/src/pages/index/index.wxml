@@ -1,0 +1,19 @@
+<view class="page">
+  <view class="brand">ClinicBook</view>
+  <view class="title">预约与候补须知</view>
+  <view class="notice">预约服务尚未开放，当前仅供查看办理规则。</view>
+  <view class="guide">
+    <view class="rule">
+      <view class="label">本人或家属代办</view>
+      <view>小程序和院内自助机共用号源。为同一人预约同一出诊班次，只能挂一个号。</view>
+    </view>
+    <view class="rule">
+      <view class="label">约满后登记候补</view>
+      <view>退号按所在时段的登记顺序分配。同一班次只能候补一个时段，换时段需先退出原队列。</view>
+    </view>
+    <view class="rule">
+      <view class="label">收到留号提醒后及时确认</view>
+      <view>默认保留 5 分钟，最晚到挂号截止时间。请以留号单的截止时间为准。逾期未确认，号源将转给下一位。</view>
+    </view>
+  </view>
+</view>
