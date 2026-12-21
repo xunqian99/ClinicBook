@@ -170,4 +170,64 @@ class ClinicIntegrationTest {
         assertThat(count("eligibility")).isZero();
         assertThat(count("outbox where kind='STOP'")).isEqualTo(3);
     }
+    @Autowired Handover transfer;
+    @Autowired ScheduleMapper scheduleDb;
+    @Autowired BookingMapper orders;
+    @Autowired Dispatch dispatch;
+    @Test void c07c08_staleEventMustNeverReleaseSecondHold() {
+        publish(1);String p=pid(0);
+        String id=book(a,1,p,key()).expect(200).id();
+        join(b,2,p).expect(200);join(c,3,p).expect(200);
+        call(a,"bookings/"+id+"/cancel",of()).expect(200);
+        var first=orders.getHold(active());
+        var e=new Domain.Expiry("old", first.periodId(),first.slotId(),first.id(),first.expires());
+        transfer.expire(e);
+        assertThat(active()).isEqualTo(first.id());
+        db.update("update holds set expires=? where id=?",scheduleDb.now(),first.id());
+        call(b,"holds/"+first.id()+"/confirm",of()).expect(409);
+        transfer.expire(e);
+        String next=active();
+        assertThat(next).isNotEqualTo(first.id());
+        db.update("update holds set expires=? where id=?",scheduleDb.now(),next);
+        for(int i=0;i<100;i++) transfer.expire(e);
+        assertThat(active()).isEqualTo(next);
+        dispatch.scan();
+        assertThat(count("holds where state='HELD'")).isZero();
+        assertThat(count("slot where state='OPEN'")).isEqualTo(2);
+    }
+    @Test void c05_twoReturnsAndNoticeDeduplication() throws Exception {
+        publish(2);String p=pid(0);
+        String one=book(a,1,p,key()).expect(200).id();
+        String two=book(family,4,p,key()).expect(200).id();
+        join(b,2,p).expect(200);join(c,3,p).expect(200);
+        for(var r:race(List.of(()->call(a,"bookings/"+one+"/cancel",of()),()->call(family,"bookings/"+two+"/cancel",of()))))r.expect(200);
+        assertThat(count("holds where state='HELD'")).isEqualTo(2);
+        assertThat(count("eligibility where state='HELD'")).isEqualTo(2);
+        dispatch.deliver();dispatch.deliver();
+        assertThat(count("notice where kind='HELD'")).isEqualTo(2);
+    }
+    @Test void a08_deadlineAndGate() {
+        publish(1); var p=pid(0);
+        long now=scheduleDb.now();
+        db.update("update period set opens=? where id=?",now+60000,p);
+        book(a,1,p,key()).expect(409);
+        db.update("update period set opens=?,closes=? where id=?",now,now+80000,p);
+        redis.delete("cb:meta:"+p);
+        String id=book(a,1,p,key()).expect(200).id();
+        join(b,2,p).expect(200);
+        call(a,"bookings/"+id+"/cancel",of()).expect(200);
+        assertThat(orders.getHold(active()).expires()).isEqualTo(now+80000);
+    }
+    @Test void c06_failedOutboxRollsBackWholeReturn(){
+        publish(1);var p=pid(0);
+        String id=book(a,1,p,key()).expect(200).id();
+        join(b,2,p).expect(200);
+        db.execute("CREATE TRIGGER clinic_test_abort BEFORE INSERT ON outbox FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='rollback test'");
+        try {
+            assertThat(call(a,"bookings/"+id+"/cancel",of()).status).isGreaterThanOrEqualTo(500);
+            assertThat(count("appointment where state='BOOKED'")).isOne();
+            assertThat(count("queue_entry where state='WAITING'")).isOne();
+            assertThat(count("holds")).isZero();
+        } finally {db.execute("DROP TRIGGER IF EXISTS clinic_test_abort");}
+    }
 }
