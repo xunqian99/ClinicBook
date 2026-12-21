@@ -95,6 +95,39 @@ class ClinicIntegrationTest {
         call(admin,"admin/shifts/"+collision+"/publish",of()).expect(409);
         call(admin,"admin/shifts",draft(0)).expect(400);
     }
+    @Test void a01a02_singleUseCodesAndAdminIsolation(){
+        var phone="18800000001";
+        var code=call("","auth/code",of("phone",phone)).expect(200).get("code");
+        for(int i=0;i<2;i++)call("","auth/login",of("phone",phone,"code",code)).expect(i==0?200:403);
+        var invite=call(a,"patients/1/invite",of()).expect(200).get("code");
+        try {
+            call(admin,"patients/1/bind",of("code",invite)).expect(403);
+            call(c,"patients/1/bind",of("code",invite)).expect(200);
+            call(b,"patients/1/bind",of("code",invite)).expect(403);
+            call(c,"records?patient=1",null).expect(200);
+            call(a,"patients/1/revoke",of("accountId",3)).expect(200);
+            call(c,"records?patient=1",null).expect(403);
+        }finally{db.update("delete from binding where account_id in (10,2,3) and patient_id=1");}
+    }
+    @Test void f11_oldNotificationShowsOutcomeOfItsOwnRound(){
+        var h=giveToB();
+        call(b,"holds/"+h.id()+"/decline",of()).expect(200);
+        dispatch.deliver();
+        String history=call(b,"records?patient=2",null).expect(200).get("notices");
+        assertThat(history).contains("kind=HELD","holdState=DECLINED").doesNotContain("holdState=HELD");
+        assertThat(orders.getHold(active()).patientId()).isEqualTo(3);
+    }
+    @Test void f12_naturalEndKeepsBookedPatients(){
+        var h=giveToB();
+        book(a,1,pid(1),key()).expect(200);
+        db.update("update period set closes=?",scheduleDb.now()-1);
+        dispatch.scan();
+        assertThat(count("holds where state='HELD'")).isZero();
+        assertThat(count("queue_entry where state='WAITING'")).isZero();
+        assertThat(count("appointment where state='BOOKED'")).isOne();
+        assertThat(count("slot where state='OPEN'")).isZero();
+        call(b,"holds/"+h.id()+"/confirm",of()).expect(409);
+    }
     Reply book(String who,int patient,String period,String request) {
         return call(who,"bookings",of("patient",patient,"period",period,"request",request));
     }
